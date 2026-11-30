@@ -180,6 +180,10 @@ tr:hover td{background:var(--table-hover);}
 .obeya-sub-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:5px;}
 .obeya-sub-fill{height:100%;border-radius:2px;transition:width .6s;}
 .pok{color:var(--green);}.pwarn{color:var(--yellow);}.pbad{color:var(--red);}
+/* OP con más kilos: la barra usa el mismo valor y el mismo color que su % (currentColor = color de pok/pwarn/pbad) */
+#prodTopOps .prod-top-fill{background:currentColor;position:relative;}
+#prodTopOps .prod-sobre{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 5px,transparent 5px 10px);}
+#prodTopOps .prod-meta{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--surface);opacity:.9;}
 .fok{background:var(--green);}.fwarn{background:var(--yellow);}.fbad{background:var(--red);}
 /* ══ GANTT ══ */
 .gantt-axis{position:relative;height:22px;margin-bottom:6px;border-bottom:1px solid var(--border);}
@@ -3632,11 +3636,11 @@ function renderProduccion(){
   var top=Object.values(porOp).sort(function(a,b){return b.real-a.real;}).slice(0,8);
   var maxR=top.length?Math.max.apply(null,top.map(function(o){return Math.max(o.real,o.plan);})):0;
   document.getElementById('prodTopOps').innerHTML=top.length?top.map(function(o){
-    var c=o.plan>0?o.real/o.plan:null,w=maxR>0?o.real/maxR*100:0;
+    var c=o.plan>0?o.real/o.plan:null,w=c===null?0:Math.min(c,1)*100;   // la barra = el mismo % que se muestra (tope visual 100 %)
     var cc=c===null?'':(c>=.95?'pok':c>=.85?'pwarn':'pbad');
     return '<div class="area-item"><div class="area-header"><span><b>OP '+esc(o.op)+'</b> '+esc(o.proyecto||'')+'</span>'+
       '<span class="area-pct '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</span></div>'+
-      '<div class="area-bar"><div class="area-bar-fill" style="width:'+w.toFixed(1)+'%"></div></div>'+
+      '<div class="area-bar"><div class="area-bar-fill prod-top-fill '+cc+(c>1?' prod-sobre':'')+'" style="width:'+w.toFixed(1)+'%"'+(c===null?'':' title="Cumplimiento '+Math.round(c*100)+'%"')+'>'+(c>1?'<span class="prod-meta" style="left:'+(100/c).toFixed(1)+'%" title="100 % del plan"></span>':'')+'</div></div>'+
       '<div class="area-sub"><span>Real '+fmtKg(o.real)+' kg</span><span>Plan '+fmtKg(o.plan)+' kg</span></div></div>';
   }).join(''):'<div class="empty">Sin reportes en este '+per+'</div>';
 
