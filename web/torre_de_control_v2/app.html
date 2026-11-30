@@ -330,6 +330,27 @@ footer b{color:var(--accent);font-weight:600;}
 .ai-loading .spinner{width:20px;height:20px;border-width:2px;}
 
 /* ══ PAGINADOR ══ */
+.op-buscar{position:relative;display:inline-flex;}
+.op-buscar input{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:6px 11px;outline:none;width:190px;}
+.op-buscar input:focus{border-color:var(--accent);}
+.op-sug{position:absolute;top:calc(100% + 4px);left:0;z-index:70;width:min(380px,92vw);max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;padding:4px;}
+.op-sug.on{display:block;}
+.op-sug button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--text);font:13px 'DM Sans',sans-serif;padding:8px 10px;border-radius:7px;cursor:pointer;line-height:1.3;}
+.op-sug button small{display:block;color:var(--muted);font-size:11.5px;}
+.op-sug button.act,.op-sug button:hover{background:var(--surface2);}
+.op-sug .vacio{padding:9px 10px;color:var(--muted);font-size:12.5px;}
+.prod-meses{position:relative;display:inline-flex;}
+.prod-meses-btn{text-align:left;max-width:min(520px,80vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.prod-meses-panel{position:absolute;top:calc(100% + 4px);left:0;z-index:70;width:min(420px,92vw);background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:10px 12px;display:none;}
+.prod-meses-panel.on{display:block;}
+.prod-meses-acc{display:flex;gap:8px;margin-bottom:8px;}
+.prod-meses-acc button{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:999px;padding:5px 12px;font:600 12px 'DM Sans',sans-serif;cursor:pointer;}
+.prod-meses-acc button:hover{border-color:var(--accent);color:var(--accent);}
+.prod-anio{font:700 11px 'DM Sans',sans-serif;color:var(--muted);letter-spacing:.06em;margin:8px 0 4px;}
+.prod-anio-meses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;}
+.prod-anio-meses label{display:flex;align-items:center;gap:6px;font-size:13px;padding:4px 2px;cursor:pointer;color:var(--text);}
+.prod-anio-meses input{accent-color:var(--accent);width:15px;height:15px;}
+@media(max-width:600px){.op-buscar input{width:150px;}.prod-anio-meses{grid-template-columns:repeat(2,minmax(0,1fr));}}
 .pagination-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0 4px;flex-wrap:wrap;}
 .page-size-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);}
 .page-size-select{background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:5px 10px;cursor:pointer;outline:none;}
@@ -617,6 +638,7 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
   <select class="filter-select" id="comercialFilter" onchange="applyComercialFilter()"><option value="all">Todos</option></select>
   <span class="filter-label">OP:</span>
   <select class="filter-select" id="opFilter" onchange="applyOPFilter()"><option value="all">Todas las OPs</option></select>
+  <div class="op-buscar"><input type="search" id="opBuscar" placeholder="🔎 Buscar O.P." autocomplete="off" aria-label="Buscar O.P. por número, nombre o cliente" oninput="opBuscarSugerir()" onfocus="opBuscarSugerir()" onkeydown="opBuscarTecla(event)"><div class="op-sug" id="opSug" role="listbox"></div></div>
   <span class="filter-label">Subestructura:</span>
   <select class="filter-select" id="subFilter" onchange="applySubFilter()"><option value="all">Todas</option></select>
   <span id="alertPill" style="display:none" class="alert-pill"></span>
@@ -715,9 +737,8 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
   <div class="section-title">PRODUCCIÓN DIARIA</div>
   <div class="section-sub">Kilos reportados cada día por Producción vs. lo planeado · semanas de viernes a jueves · usa los filtros de OP y Subestructura de arriba</div>
   <div class="filters" style="margin-bottom:16px">
-    <span class="filter-label">Mes:</span>
-    <select class="filter-input filter-select" id="prodMes" onchange="renderProduccion()" style="flex:0;min-width:170px"></select>
-    <select class="filter-input filter-select" id="prodMes2" onchange="renderProduccion()" style="flex:0;min-width:170px" title="Para O.P. planeadas en dos meses: suma también el mes anterior o el siguiente"><option value="">Solo este mes</option></select>
+    <span class="filter-label">Meses:</span>
+    <div class="prod-meses"><button type="button" class="filter-input filter-select prod-meses-btn" id="prodMesesBtn" onclick="prodMesesAbrir(event)" aria-haspopup="true">—</button><div class="prod-meses-panel" id="prodMesesPanel" onclick="event.stopPropagation()"></div></div>
     <span class="filter-label">Línea / Lote:</span>
     <select class="filter-input filter-select" id="prodLinea" onchange="renderProduccion()" style="flex:0;min-width:140px"><option value="all">Todas</option></select>
   </div>
@@ -768,6 +789,16 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
         <th style="text-align:right">Avance</th><th>Último reporte</th>
       </tr></thead>
       <tbody id="prodTablaBody"><tr><td colspan="12" class="empty">Sin datos</td></tr></tbody></table>
+    </div>
+    <div class="pagination-bar">
+      <div class="page-size-wrap">
+        <span id="prodCount">0 registros</span>
+        <span>· Mostrar:</span>
+        <select class="page-size-select" id="prodPageSize" onchange="prodPagina=1;prodPintarTabla()">
+          <option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option>
+        </select>
+      </div>
+      <div class="pager" id="prodPagerControls"></div>
     </div>
   </div>
 </div>
@@ -3472,7 +3503,8 @@ async function analizarConGemini(){
 // ══════════════════════════════════════════
 //  PRODUCCIÓN DIARIA
 // ══════════════════════════════════════════
-var prodMesSel='',prodMes2='';   // prodMes2: '' solo el mes · 'sig' + mes siguiente · 'ant' + mes anterior (O.P. planeadas en dos meses)
+var prodMesesSel=null;   // meses marcados ('AAAA-MM'); null = aún sin escoger (se toma el mes actual)
+var prodPagina=1,prodFirma='',prodLista=[],prodPesos={};   // paginador de "Detalle por OP y subestructura" (solo visualización)
 function prodMesMas(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);}
 function prodNomMes(k){var p=k.split('-');return MESES_ES[+p[1]-1]+' '+p[0];}
 function festivosCO(y){
@@ -3512,34 +3544,51 @@ function prodBase(){
   }).map(function(r){r._d=r._d||parseD(r.fecha);return r;}).filter(function(r){return r._d;});
 }
 function poblarFiltrosProd(){
-  var selM=document.getElementById('prodMes'),selL=document.getElementById('prodLinea');
+  var selL=document.getElementById('prodLinea');
   var meses={},lineas={};
   state.produccion.forEach(function(r){var d=parseD(r.fecha);if(d)meses[d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)]=true;if(r.linea)lineas[String(r.linea).toUpperCase()]=true;});
-  var keys=Object.keys(meses).sort().reverse();
+  var keys=Object.keys(meses).sort();
   var hoy=new Date(),kHoy=hoy.getFullYear()+'-'+('0'+(hoy.getMonth()+1)).slice(-2);
-  if(!prodMesSel||keys.indexOf(prodMesSel)<0)prodMesSel=keys.indexOf(kHoy)>=0?kHoy:(keys[0]||kHoy);
-  if(keys.indexOf(prodMesSel)<0)keys.unshift(prodMesSel);
-  selM.innerHTML=keys.map(function(k){var p=k.split('-');return '<option value="'+k+'"'+(k===prodMesSel?' selected':'')+'>'+MESES_ES[+p[1]-1]+' '+p[0]+'</option>';}).join('');
-  // Segundo mes (solo meses seguidos que tengan datos)
-  var s2=document.getElementById('prodMes2');
-  if(s2){var sig=prodMesMas(prodMesSel,1),ant=prodMesMas(prodMesSel,-1),op2=[['','Solo este mes']];
-    if(keys.indexOf(sig)>=0)op2.push(['sig','+ '+prodNomMes(sig)]);
-    if(keys.indexOf(ant)>=0)op2.push(['ant','+ '+prodNomMes(ant)]);
-    if(!op2.some(function(o){return o[0]===prodMes2;}))prodMes2='';
-    s2.innerHTML=op2.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===prodMes2?' selected':'')+'>'+o[1]+'</option>';}).join('');}
+  // Meses marcados: por defecto el mes actual (o el más reciente con datos); se quitan los que ya no tienen datos
+  if(prodMesesSel===null)prodMesesSel=[keys.indexOf(kHoy)>=0?kHoy:(keys[keys.length-1]||kHoy)];
+  else{var antes=prodMesesSel.length;prodMesesSel=prodMesesSel.filter(function(k){return keys.indexOf(k)>=0;});if(antes&&!prodMesesSel.length&&keys.length)prodMesesSel=[keys.indexOf(kHoy)>=0?kHoy:keys[keys.length-1]];}
+  if(!keys.length&&!prodMesesSel.length)prodMesesSel=[kHoy];
+  prodMesesDisp=keys.length?keys:prodMesesSel.slice();
+  prodMesesPintar();
   var linSel=selL.value||'all';
   selL.innerHTML='<option value="all">Todas</option>'+Object.keys(lineas).sort().map(function(l){return '<option'+(l===linSel?' selected':'')+'>'+esc(l)+'</option>';}).join('');
 }
+var prodMesesDisp=[];
+function prodMesesTexto(){
+  var m=prodMesesSel.slice().sort();
+  if(!m.length)return 'Meses: ninguno — escoge uno o más';
+  var n=m.map(prodNomMes);
+  return 'Meses: '+(n.length<=3?n.join(', '):n.slice(0,3).join(', ')+' y '+(n.length-3)+' más');
+}
+function prodMesesPintar(){
+  var b=document.getElementById('prodMesesBtn'),pn=document.getElementById('prodMesesPanel');if(!b||!pn)return;
+  b.textContent=prodMesesTexto();b.title=prodMesesSel.slice().sort().map(prodNomMes).join(', ');
+  var porAnio={};prodMesesDisp.forEach(function(k){var y=k.slice(0,4);(porAnio[y]=porAnio[y]||[]).push(k);});
+  pn.innerHTML='<div class="prod-meses-acc"><button type="button" onclick="prodMesesTodos(true)">Seleccionar todos</button><button type="button" onclick="prodMesesTodos(false)">Limpiar selección</button></div>'+
+    Object.keys(porAnio).sort().reverse().map(function(y){return '<div class="prod-anio">'+y+'</div><div class="prod-anio-meses">'+
+      porAnio[y].sort().map(function(k){return '<label><input type="checkbox" value="'+k+'"'+(prodMesesSel.indexOf(k)>=0?' checked':'')+' onchange="prodMesesMarcar(this)">'+MESES_ES[+k.slice(5)-1]+'</label>';}).join('')+'</div>';}).join('');
+}
+function prodMesesAbrir(e){if(e)e.stopPropagation();var pn=document.getElementById('prodMesesPanel');pn.style.left='0';pn.classList.toggle('on');
+  if(pn.classList.contains('on')){var r=pn.getBoundingClientRect(),sobra=r.right-(window.innerWidth-8);if(sobra>0)pn.style.left=(-Math.min(sobra,Math.max(0,r.left-8)))+'px';}}   // que no se salga de la pantalla (celular)
+function prodMesesMarcar(cb){var k=cb.value,i=prodMesesSel.indexOf(k);if(cb.checked&&i<0)prodMesesSel.push(k);if(!cb.checked&&i>=0)prodMesesSel.splice(i,1);renderProduccion();}
+function prodMesesTodos(si){prodMesesSel=si?prodMesesDisp.slice():[];renderProduccion();}
+document.addEventListener('click',function(e){
+  if(!e.target.isConnected)return;   // el clic redibujó el panel (casillas, Seleccionar todos): no es un clic afuera
+  var pn=document.getElementById('prodMesesPanel');if(pn&&pn.classList.contains('on')&&!e.target.closest('.prod-meses'))pn.classList.remove('on');
+  var sg=document.getElementById('opSug');if(sg&&sg.classList.contains('on')&&!e.target.closest('.op-buscar'))sg.classList.remove('on');
+});
 function renderProduccion(){
   if(!document.getElementById('page-produccion'))return;
-  var selM=document.getElementById('prodMes');
-  if(selM&&selM.value)prodMesSel=selM.value;
-  var selM2=document.getElementById('prodMes2');if(selM2)prodMes2=selM2.value||'';
   poblarFiltrosProd();
-  // Periodo: el mes elegido, o dos meses seguidos. Todo se suma por día, así una O.P. planeada en
-  // los dos meses no se duplica (cada día tiene su planeado y su real) y nunca se usa el peso total.
-  var meses=prodMes2==='sig'?[prodMesSel,prodMesMas(prodMesSel,1)]:prodMes2==='ant'?[prodMesMas(prodMesSel,-1),prodMesSel]:[prodMesSel];
-  var dos=meses.length>1,dias=[],pos={};
+  // Periodo: los meses marcados (uno o varios, seguidos o no, de cualquier año), en orden. Todo se suma
+  // por día, así una O.P. planeada en varios meses no se duplica y nunca se usa el peso total.
+  var meses=prodMesesSel.slice().sort();
+  var dos=meses.length>1,dias=[],pos={},variosAnios=meses.length&&meses[0].slice(0,4)!==meses[meses.length-1].slice(0,4);
   meses.forEach(function(k){var q=k.split('-'),yy=+q[0],mm=+q[1]-1,n=new Date(yy,mm+1,0).getDate();
     for(var dd=1;dd<=n;dd++){pos[yy+'-'+mm+'-'+dd]=dias.length;dias.push({y:yy,m:mm,d:dd,f:new Date(yy,mm,dd)});}});
   var nDias=dias.length,festY={},festDe=function(yy){return festY[yy]||(festY[yy]=festivosCO(yy));},isDark=currentTheme==='dark';
@@ -3586,7 +3635,7 @@ function renderProduccion(){
   var labs=[],acR=[],acP=[],sR=0,sP=0,bgReal=[];
   for(var i=0;i<nDias;i++){
     var fd=dias[i].f;
-    labs.push(('0'+dias[i].d).slice(-2)+(dos?'/'+('0'+(dias[i].m+1)).slice(-2):'')+' '+['D','L','M','X','J','V','S'][fd.getDay()]);
+    labs.push(('0'+dias[i].d).slice(-2)+(dos?'/'+('0'+(dias[i].m+1)).slice(-2)+(variosAnios?'/'+String(dias[i].y).slice(2):''):'')+' '+['D','L','M','X','J','V','S'][fd.getDay()]);
     sR+=real[i];sP+=plan[i];
     acR.push(i+1<=Math.max(corte,ultimoRep)?Math.round(sR):null);acP.push(Math.round(sP));
     bgReal.push(real[i]>=plan[i]||plan[i]===0?'rgba(27,201,67,.85)':'rgba(244,161,0,.85)');
@@ -3612,7 +3661,7 @@ function renderProduccion(){
   meses.forEach(function(k){var q=k.split('-'),yy=+q[0],mm=+q[1]-1;
     semanasProd(yy,mm).forEach(function(w){
       var r=0,pl=0;for(var d=w.ini;d<=w.fin;d++){var i=pos[yy+'-'+mm+'-'+d];r+=real[i];pl+=plan[i];}
-      sLab.push(('0'+w.ini).slice(-2)+'–'+('0'+w.fin).slice(-2)+(dos?' '+MESES_ES[mm].slice(0,3).toLowerCase():''));sRe.push(Math.round(r));sPl.push(Math.round(pl));
+      sLab.push(('0'+w.ini).slice(-2)+'–'+('0'+w.fin).slice(-2)+(dos?' '+MESES_ES[mm].slice(0,3).toLowerCase()+(variosAnios?' '+String(yy).slice(2):''):''));sRe.push(Math.round(r));sPl.push(Math.round(pl));
       sCu.push(pl>0?Math.round(r/pl*100):null);
     });});
   destroyChart('chartProdSemanal');
@@ -3642,7 +3691,7 @@ function renderProduccion(){
       '<span class="area-pct '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</span></div>'+
       '<div class="area-bar"><div class="area-bar-fill prod-top-fill '+cc+(c>1?' prod-sobre':'')+'" style="width:'+w.toFixed(1)+'%"'+(c===null?'':' title="Cumplimiento '+Math.round(c*100)+'%"')+'>'+(c>1?'<span class="prod-meta" style="left:'+(100/c).toFixed(1)+'%" title="100 % del plan"></span>':'')+'</div></div>'+
       '<div class="area-sub"><span>Real '+fmtKg(o.real)+' kg</span><span>Plan '+fmtKg(o.plan)+' kg</span></div></div>';
-  }).join(''):'<div class="empty">Sin reportes en este '+per+'</div>';
+  }).join(''):'<div class="empty">'+(meses.length?'Sin reportes en este '+per:'Escoge uno o más meses en «Meses»')+'</div>';
 
   // Tabla por OP y subestructura (mes) + acumulado total
   var pesos={};
@@ -3655,7 +3704,21 @@ function renderProduccion(){
     if(iDe(r)>=0){o.pr+=cN(r.plan);o.rr+=cN(r.real);}
   });
   var lista=Object.values(filas).filter(function(o){return o.pr>0||o.rr>0;}).sort(function(a,b){return b.rr-a.rr;});
-  document.getElementById('prodTablaBody').innerHTML=lista.length?lista.map(function(o){
+  // Paginador (solo visualización): vuelve a la página 1 cuando cambia cualquier filtro
+  var firma=JSON.stringify([meses,currentOP,currentSub,currentSede,currentComercial,(document.getElementById('prodLinea')||{}).value||'all']);
+  if(firma!==prodFirma){prodFirma=firma;prodPagina=1;}
+  prodLista=lista;prodPesos=pesos;
+  prodVacioMsg=meses.length?'Sin reportes en este '+per+' para el filtro seleccionado':'Escoge uno o más meses en «Meses»';
+  prodPintarTabla();
+}
+var prodVacioMsg='';
+function goToProdPage(n){prodPagina=n;prodPintarTabla();}
+function prodPintarTabla(){
+  var lista=prodLista,pesos=prodPesos,tam=parseInt((document.getElementById('prodPageSize')||{}).value,10)||20;
+  var total=lista.length,tp=Math.max(1,Math.ceil(total/tam));
+  if(prodPagina>tp||prodPagina<1)prodPagina=1;   // página que ya no existe con el filtro actual
+  var ini=(prodPagina-1)*tam,pag=lista.slice(ini,ini+tam);
+  document.getElementById('prodTablaBody').innerHTML=pag.length?pag.map(function(o){
     var c=o.pr>0?o.rr/o.pr:null,dif=o.rr-o.pr,peso=pesos[o.op+'|'+(o.sub||'')]||0,av=peso>0?o.acum/peso:null;
     var cc=c===null?'':(c>=.95?'dsv-verde':c>=.85?'dsv-amarillo':'dsv-rojo');
     return '<tr><td><b>'+esc(o.op)+'</b></td><td>'+esc(o.proyecto||'—')+'</td>'+
@@ -3665,7 +3728,42 @@ function renderProduccion(){
       '<td class="num '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</td><td class="num">'+fmtKg(o.acum)+'</td>'+
       '<td class="num">'+(peso?fmtKg(peso):'—')+'</td><td class="num">'+(av===null?'—':Math.round(av*100)+'%')+'</td>'+
       '<td>'+(o.ult?fmtD(o.ult):'—')+'</td></tr>';
-  }).join(''):'<tr><td colspan="12" class="empty">Sin reportes en este '+per+' para el filtro seleccionado</td></tr>';
+  }).join(''):'<tr><td colspan="12" class="empty">'+prodVacioMsg+'</td></tr>';
+  document.getElementById('prodCount').textContent=total?'Mostrando '+(ini+1)+'–'+(ini+pag.length)+' de '+total+' registro'+(total===1?'':'s')+' · Página '+prodPagina+' de '+tp:'0 registros';
+  document.getElementById('prodPagerControls').innerHTML=pagerButtonsHtml(prodPagina,tp,'goToProdPage');
+}
+
+// ══════════════════════════════════════════
+//  🔎 BUSCAR O.P. (barra superior): escribe número, nombre o cliente y elige; usa el mismo selector de siempre
+// ══════════════════════════════════════════
+var opBusAct=-1;
+function opBusNorm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function opBuscarSugerir(){
+  var inp=document.getElementById('opBuscar'),sg=document.getElementById('opSug'),q=opBusNorm(inp.value).trim();
+  if(!q){sg.classList.remove('on');sg.innerHTML='';opBusAct=-1;return;}
+  var pal=q.split(/\s+/),sel=document.getElementById('opFilter'),res=[];
+  for(var i=0;i<sel.options.length&&res.length<12;i++){
+    var v=sel.options[i].value;if(v==='all')continue;
+    var o=opPorNumero(v)||{},txt=opBusNorm(sel.options[i].textContent+' '+(o.cliente||'')+' '+(o.comercial||''));
+    if(pal.every(function(p){return txt.indexOf(p)>=0;}))res.push({v:v,t:sel.options[i].textContent,c:o.cliente||''});
+  }
+  if('todas las ops'.indexOf(q)===0)res.unshift({v:'all',t:'Todas las OPs',c:''});
+  opBusAct=res.length?0:-1;
+  sg.innerHTML=res.length?res.map(function(r,i){return '<button type="button" role="option" data-v="'+esc(r.v)+'" class="'+(i===0?'act':'')+'" onmousedown="event.preventDefault()" onclick="opBuscarElegir(this.getAttribute(\'data-v\'))">'+esc(r.t)+(r.c?'<small>'+esc(r.c)+'</small>':'')+'</button>';}).join(''):'<div class="vacio">Ninguna O.P. coincide con «'+esc(inp.value)+'»</div>';
+  sg.classList.add('on');
+}
+function opBuscarTecla(e){
+  var sg=document.getElementById('opSug'),b=sg.querySelectorAll('button');
+  if(e.key==='Escape'){sg.classList.remove('on');return;}
+  if(!b.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();opBusAct=(opBusAct+(e.key==='ArrowDown'?1:-1)+b.length)%b.length;
+    for(var i=0;i<b.length;i++)b[i].classList.toggle('act',i===opBusAct);b[opBusAct].scrollIntoView({block:'nearest'});}
+  else if(e.key==='Enter'){e.preventDefault();opBuscarElegir(b[Math.max(0,opBusAct)].getAttribute('data-v'));}
+}
+function opBuscarElegir(v){
+  var sel=document.getElementById('opFilter'),inp=document.getElementById('opBuscar');
+  sel.value=v;applyOPFilter();
+  inp.value='';inp.blur();document.getElementById('opSug').classList.remove('on');
 }
 
 // ── DEMO ──
