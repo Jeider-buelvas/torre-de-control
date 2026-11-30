@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.8 (archivos Bogotá y Barranquilla) · App web 24/11/2026</td>
+<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.8 (archivos Bogotá y Barranquilla) · App web 30/11/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -175,6 +175,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>30/11/2026</td>
+<td>v3.3</td>
+<td><strong>🏭 Producción diaria con uno o dos meses</strong>: las O.P. planeadas en dos meses se consolidan sin duplicar kg (7.13)</td>
+</tr>
 <tr>
 <td>26/11/2026</td>
 <td>v3.3</td>
@@ -1036,7 +1041,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>🏭 Producción diaria</td>
-<td>Kg reportados por día desde los dos archivos de Producción V2, con su planta</td>
+<td>Kg reportados por día desde los dos archivos de Producción V2, con su planta. Se ve un mes o dos meses seguidos (7.13)</td>
 <td>Producción</td>
 </tr>
 <tr>
@@ -1264,6 +1269,16 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <li>Si una O.P. ya no está en los cronogramas, se muestra con el resumen que se guardó al cerrarla.</li>
 </ul>
 <div class="gallery"><figure class="shot"><a href="ver.php?f=app_historico.jpg" target="_blank"><img src="ver.php?f=app_historico.jpg" alt="OPs Terminadas / Histórico: indicadores, O.P. listas para cierre y lista de finalizadas." loading="lazy"></a><figcaption><b>Figura 27.</b> OPs Terminadas / Histórico: indicadores, O.P. listas para cierre y lista de finalizadas.</figcaption></figure><figure class="shot"><a href="ver.php?f=app_historico_detalle.jpg" target="_blank"><img src="ver.php?f=app_historico_detalle.jpg" alt="Detalle de una O.P. finalizada: fechas, avance, kg y sus áreas y tareas." loading="lazy"></a><figcaption><b>Figura 28.</b> Detalle de una O.P. finalizada: fechas, avance, kg y sus áreas y tareas.</figcaption></figure></div>
+<h3 id="713-produccion-diaria-dos-meses">7.13 🏭 Producción diaria: uno o dos meses</h3>
+<p>Al lado del selector <strong>Mes</strong> hay un segundo selector: <strong>Solo este mes</strong>, <strong>+ mes siguiente</strong> o <strong>+ mes anterior</strong> (solo aparecen los meses que tienen datos). Sirve para las O.P. cuya fabricación está planeada en dos meses: por ejemplo, 2.500 kg en noviembre y 1.500 kg en diciembre.</p>
+<ul>
+<li>Todo se suma <strong>por día</strong>, con el planeado y el real de cada día en la hoja de su mes. Por eso una O.P. que está en los dos meses no se duplica, y nunca se usa el peso total de la O.P.: con noviembre + diciembre, esa O.P. suma 4.000 kg planeados.</li>
+<li><strong>KG Planeados</strong> y <strong>KG Reales</strong> suman los días de los dos meses; los textos cambian a «del periodo».</li>
+<li><strong>Cumplimiento a la fecha</strong> no cambia de fórmula: kg reales del periodo ÷ kg planeados desde el primer día hasta hoy (o hasta el último reporte). Los días que aún no llegan, por ejemplo todo diciembre visto el 30 de noviembre, no cuentan en el planeado a la fecha.</li>
+<li>Promedio por día y Proyección usan los días hábiles de los dos meses. La gráfica diaria muestra los días seguidos con fecha dd/mm; el cumplimiento semanal conserva las semanas (viernes a jueves) de cada mes, como en sus hojas; la lista de O.P. con más kilos y la tabla por O.P. suman los dos meses en una sola fila por subestructura.</li>
+<li>Con «Solo este mes» todo queda exactamente como antes. Los filtros de planta, O.P., subestructura, comercial y Línea/Lote siguen aplicando.</li>
+</ul>
+<figure class="shot"><a href="ver.php?f=app_produccion_dos_meses.jpg" target="_blank"><img src="ver.php?f=app_produccion_dos_meses.jpg" alt="Producción diaria con noviembre y diciembre" loading="lazy"></a><figcaption><b>Figura 29.</b> Producción diaria con «Noviembre 2026» y «+ Diciembre 2026»: los indicadores dicen «del periodo» y la gráfica muestra los días de los dos meses.</figcaption></figure>
 <h2 id="8-indicadores-y-reglas-de-calculo">8. Indicadores y reglas de cálculo</h2>
 <p>Todos los indicadores se calculan en la Maestra a partir de los cronogramas. La App solo los muestra, así que la misma regla aplica en todas las vistas.</p>
 <h3 id="81-avance-de-la-op">8.1 Avance de la OP</h3>
@@ -1471,8 +1486,8 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tbody>
 </table>
 <p>Los correos salen de la cuenta de notificaciones del servidor de la Torre de Control. Las credenciales están solo en el servidor y no se incluyen en este documento.</p>
-<figure class="shot correo"><a href="ver.php?f=correo_cambios.jpg" target="_blank"><img src="ver.php?f=correo_cambios.jpg" alt="Correo “Cambios críticos registrados”." loading="lazy"></a><figcaption><b>Figura 29.</b> Correo “Cambios críticos registrados”.</figcaption></figure>
-<figure class="shot correo"><a href="ver.php?f=correo_tareas_op.jpg" target="_blank"><img src="ver.php?f=correo_tareas_op.jpg" alt="Correo semanal Tareas de la O.P." loading="lazy"></a><figcaption><b>Figura 30.</b> Correo semanal 📝 Tareas de la O.P.: compromisos vencidos, los que vencen en 7 días y bloqueos abiertos.</figcaption></figure>
+<figure class="shot correo"><a href="ver.php?f=correo_cambios.jpg" target="_blank"><img src="ver.php?f=correo_cambios.jpg" alt="Correo “Cambios críticos registrados”." loading="lazy"></a><figcaption><b>Figura 30.</b> Correo “Cambios críticos registrados”.</figcaption></figure>
+<figure class="shot correo"><a href="ver.php?f=correo_tareas_op.jpg" target="_blank"><img src="ver.php?f=correo_tareas_op.jpg" alt="Correo semanal Tareas de la O.P." loading="lazy"></a><figcaption><b>Figura 31.</b> Correo semanal 📝 Tareas de la O.P.: compromisos vencidos, los que vencen en 7 días y bloqueos abiertos.</figcaption></figure>
 <h3 id="94-seguridad-de-acceso">9.4 Seguridad de acceso</h3>
 <ul>
 <li>La App y las Tareas de la O.P. exigen sesión Google del dominio polyuprotec.com.</li>
@@ -1510,7 +1525,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>App web</td>
 <td>app.html + PHP (bitacora.php, notificar_cambios.php, notificar_bitacora.php, notificar_op.php, presencia.php, notificar_tarea_op.php, notificar_cambio_op.php), embudo.js e historico.js</td>
-<td>24/11/2026</td>
+<td>30/11/2026</td>
 </tr>
 </tbody>
 </table>
@@ -2048,7 +2063,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>1.4</td>
 <td>24/11/2026</td>
-<td>Torre de Control v3.3: Resumen de tareas (7.10), Embudo de O.P. (7.11), OPs Terminadas / Histórico (7.12 y PR-11), botón ⟳ Actualizar (7.1), enlace al grupo de WhatsApp (7.1), prioridad y orden en Producción (6.4), estados por kg y estado manual solo en Compras (6.2, 6.3 y 9.1), «En Proceso» en lugar de «En pausa», capturas nuevas y versiones. 26/11: prioridad de Producción por hoja mensual y retiro de las tareas antiguas de Producción (6.4)</td>
+<td>Torre de Control v3.3: Resumen de tareas (7.10), Embudo de O.P. (7.11), OPs Terminadas / Histórico (7.12 y PR-11), botón ⟳ Actualizar (7.1), enlace al grupo de WhatsApp (7.1), prioridad y orden en Producción (6.4), estados por kg y estado manual solo en Compras (6.2, 6.3 y 9.1), «En Proceso» en lugar de «En pausa», capturas nuevas y versiones. 26/11: prioridad de Producción por hoja mensual y retiro de las tareas antiguas de Producción (6.4). 30/11: Producción diaria con uno o dos meses (7.13)</td>
 <td>Jeider Buelvas — Desarrollo Full Stack</td>
 </tr>
 <tr>

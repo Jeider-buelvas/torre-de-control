@@ -713,15 +713,16 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
   <div class="filters" style="margin-bottom:16px">
     <span class="filter-label">Mes:</span>
     <select class="filter-input filter-select" id="prodMes" onchange="renderProduccion()" style="flex:0;min-width:170px"></select>
+    <select class="filter-input filter-select" id="prodMes2" onchange="renderProduccion()" style="flex:0;min-width:170px" title="Para O.P. planeadas en dos meses: suma también el mes anterior o el siguiente"><option value="">Solo este mes</option></select>
     <span class="filter-label">Línea / Lote:</span>
     <select class="filter-input filter-select" id="prodLinea" onchange="renderProduccion()" style="flex:0;min-width:140px"><option value="all">Todas</option></select>
   </div>
   <div class="kpi-grid">
-    <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label">KG Reales del mes</div><div class="kpi-value" id="prodKgReal">—</div><div class="kpi-desc" id="prodKgRealDesc">reportados</div></div></div>
-    <div class="kpi no-click" style="--kpi-color:var(--accent)"><div class="kpi-icon">📐</div><div class="kpi-body"><div class="kpi-label">KG Planeados del mes</div><div class="kpi-value" id="prodKgPlan">—</div><div class="kpi-desc">programados</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label" id="prodKgRealLbl">KG Reales del mes</div><div class="kpi-value" id="prodKgReal">—</div><div class="kpi-desc" id="prodKgRealDesc">reportados</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:var(--accent)"><div class="kpi-icon">📐</div><div class="kpi-body"><div class="kpi-label" id="prodKgPlanLbl">KG Planeados del mes</div><div class="kpi-value" id="prodKgPlan">—</div><div class="kpi-desc">programados</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--yellow)" id="prodCumplCard"><div class="kpi-icon">🎯</div><div class="kpi-body"><div class="kpi-label">Cumplimiento a la fecha</div><div class="kpi-value" id="prodCumpl">—</div><div class="kpi-desc" id="prodCumplDesc">real / planeado hasta hoy</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--grad-3)"><div class="kpi-icon">📅</div><div class="kpi-body"><div class="kpi-label">Promedio por día</div><div class="kpi-value" id="prodProm">—</div><div class="kpi-desc" id="prodPromDesc">días con reporte</div></div></div>
-    <div class="kpi no-click" style="--kpi-color:var(--grad-1)"><div class="kpi-icon">🔮</div><div class="kpi-body"><div class="kpi-label">Proyección del mes</div><div class="kpi-value" id="prodProy">—</div><div class="kpi-desc" id="prodProyDesc">al ritmo actual</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:var(--grad-1)"><div class="kpi-icon">🔮</div><div class="kpi-body"><div class="kpi-label" id="prodProyLbl">Proyección del mes</div><div class="kpi-value" id="prodProy">—</div><div class="kpi-desc" id="prodProyDesc">al ritmo actual</div></div></div>
   </div>
   <div class="card" style="margin-bottom:16px">
     <div class="card-title"><span>Kilos por día — Real vs Planeado</span>
@@ -749,7 +750,7 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
       <div class="chart-box" style="height:270px"><canvas id="chartProdSemanal"></canvas></div>
     </div>
     <div class="card">
-      <div class="card-title">OP con más kilos en el mes</div>
+      <div class="card-title" id="prodTopTitle">OP con más kilos en el mes</div>
       <div id="prodTopOps"><div class="empty">Sin datos</div></div>
     </div>
   </div>
@@ -758,7 +759,7 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
     <div class="table-wrap">
       <table><thead><tr>
         <th>OP</th><th>Proyecto</th><th>Subestructura</th><th>Línea</th>
-        <th style="text-align:right">Plan mes</th><th style="text-align:right">Real mes</th><th style="text-align:right">Diferencia</th>
+        <th style="text-align:right" id="prodThPlan">Plan mes</th><th style="text-align:right" id="prodThReal">Real mes</th><th style="text-align:right">Diferencia</th>
         <th style="text-align:right">Cumpl.</th><th style="text-align:right">Acum. total</th><th style="text-align:right">Peso sub.</th>
         <th style="text-align:right">Avance</th><th>Último reporte</th>
       </tr></thead>
@@ -3467,7 +3468,9 @@ async function analizarConGemini(){
 // ══════════════════════════════════════════
 //  PRODUCCIÓN DIARIA
 // ══════════════════════════════════════════
-var prodMesSel='';
+var prodMesSel='',prodMes2='';   // prodMes2: '' solo el mes · 'sig' + mes siguiente · 'ant' + mes anterior (O.P. planeadas en dos meses)
+function prodMesMas(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);}
+function prodNomMes(k){var p=k.split('-');return MESES_ES[+p[1]-1]+' '+p[0];}
 function festivosCO(y){
   var set={},k=function(d){return d.getMonth()+'-'+d.getDate();},add=function(d){set[k(d)]=true;};
   var lunes=function(d){var w=d.getDay();if(w!==1)d.setDate(d.getDate()+((8-w)%7));return d;};
@@ -3513,6 +3516,13 @@ function poblarFiltrosProd(){
   if(!prodMesSel||keys.indexOf(prodMesSel)<0)prodMesSel=keys.indexOf(kHoy)>=0?kHoy:(keys[0]||kHoy);
   if(keys.indexOf(prodMesSel)<0)keys.unshift(prodMesSel);
   selM.innerHTML=keys.map(function(k){var p=k.split('-');return '<option value="'+k+'"'+(k===prodMesSel?' selected':'')+'>'+MESES_ES[+p[1]-1]+' '+p[0]+'</option>';}).join('');
+  // Segundo mes (solo meses seguidos que tengan datos)
+  var s2=document.getElementById('prodMes2');
+  if(s2){var sig=prodMesMas(prodMesSel,1),ant=prodMesMas(prodMesSel,-1),op2=[['','Solo este mes']];
+    if(keys.indexOf(sig)>=0)op2.push(['sig','+ '+prodNomMes(sig)]);
+    if(keys.indexOf(ant)>=0)op2.push(['ant','+ '+prodNomMes(ant)]);
+    if(!op2.some(function(o){return o[0]===prodMes2;}))prodMes2='';
+    s2.innerHTML=op2.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===prodMes2?' selected':'')+'>'+o[1]+'</option>';}).join('');}
   var linSel=selL.value||'all';
   selL.innerHTML='<option value="all">Todas</option>'+Object.keys(lineas).sort().map(function(l){return '<option'+(l===linSel?' selected':'')+'>'+esc(l)+'</option>';}).join('');
 }
@@ -3520,23 +3530,38 @@ function renderProduccion(){
   if(!document.getElementById('page-produccion'))return;
   var selM=document.getElementById('prodMes');
   if(selM&&selM.value)prodMesSel=selM.value;
+  var selM2=document.getElementById('prodMes2');if(selM2)prodMes2=selM2.value||'';
   poblarFiltrosProd();
-  var p=prodMesSel.split('-'),y=+p[0],m=+p[1]-1,nDias=new Date(y,m+1,0).getDate();
-  var fest=festivosCO(y),isDark=currentTheme==='dark';
+  // Periodo: el mes elegido, o dos meses seguidos. Todo se suma por día, así una O.P. planeada en
+  // los dos meses no se duplica (cada día tiene su planeado y su real) y nunca se usa el peso total.
+  var meses=prodMes2==='sig'?[prodMesSel,prodMesMas(prodMesSel,1)]:prodMes2==='ant'?[prodMesMas(prodMesSel,-1),prodMesSel]:[prodMesSel];
+  var dos=meses.length>1,dias=[],pos={};
+  meses.forEach(function(k){var q=k.split('-'),yy=+q[0],mm=+q[1]-1,n=new Date(yy,mm+1,0).getDate();
+    for(var dd=1;dd<=n;dd++){pos[yy+'-'+mm+'-'+dd]=dias.length;dias.push({y:yy,m:mm,d:dd,f:new Date(yy,mm,dd)});}});
+  var nDias=dias.length,festY={},festDe=function(yy){return festY[yy]||(festY[yy]=festivosCO(yy));},isDark=currentTheme==='dark';
+  var iDe=function(r){var k=r._d.getFullYear()+'-'+r._d.getMonth()+'-'+r._d.getDate();return pos.hasOwnProperty(k)?pos[k]:-1;};
   var base=prodBase();
-  var mesRows=base.filter(function(r){return r._d.getFullYear()===y&&r._d.getMonth()===m;});
+  var mesRows=base.filter(function(r){return iDe(r)>=0;});
+  var per=dos?'periodo':'mes';
+  document.getElementById('prodKgRealLbl').textContent='KG Reales del '+per;
+  document.getElementById('prodKgPlanLbl').textContent='KG Planeados del '+per;
+  document.getElementById('prodProyLbl').textContent='Proyección del '+per;
+  document.getElementById('prodTopTitle').textContent='OP con más kilos en el '+per;
+  document.getElementById('prodThPlan').textContent='Plan '+per;document.getElementById('prodThReal').textContent='Real '+per;
 
   // Por día
   var real=new Array(nDias).fill(0),plan=new Array(nDias).fill(0);
-  mesRows.forEach(function(r){var i=r._d.getDate()-1;real[i]+=cN(r.real);plan[i]+=cN(r.plan);});
+  mesRows.forEach(function(r){var i=iDe(r);real[i]+=cN(r.real);plan[i]+=cN(r.plan);});
   var totR=real.reduce(function(a,v){return a+v;},0),totP=plan.reduce(function(a,v){return a+v;},0);
   var diasRep=real.filter(function(v){return v>0;}).length;
 
   // Días hábiles (para proyección)
   var hab=0,habHasta=0,hoy=new Date();hoy.setHours(0,0,0,0);
   var ultimoRep=0;real.forEach(function(v,i){if(v>0)ultimoRep=i+1;});
-  var corte=(y===hoy.getFullYear()&&m===hoy.getMonth())?Math.max(hoy.getDate(),ultimoRep):(new Date(y,m,1)>hoy?0:nDias);
-  for(var d=1;d<=nDias;d++){var f=new Date(y,m,d);if(esHabilProd(f,fest)){hab++;if(d<=corte)habHasta++;}}
+  // Días "a la fecha": hasta hoy (o hasta el último reporte, si es posterior); un mes futuro no cuenta
+  var corte=0;dias.forEach(function(x,i){if(x.f<=hoy)corte=i+1;});
+  if(ultimoRep>0&&ultimoRep>corte&&!(dias[ultimoRep-1].f>hoy&&new Date(dias[ultimoRep-1].y,dias[ultimoRep-1].m,1)>hoy))corte=ultimoRep;
+  for(var d=1;d<=nDias;d++){var f=dias[d-1].f;if(esHabilProd(f,festDe(dias[d-1].y))){hab++;if(d<=corte)habHasta++;}}
   var proy=habHasta>0?totR*hab/habHasta:0;
   var planHasta=plan.reduce(function(a,v,i){return a+(i+1<=corte?v:0);},0);
   var cumpl=planHasta>0?totR/planHasta:null;
@@ -3556,8 +3581,8 @@ function renderProduccion(){
   // Gráfica diaria
   var labs=[],acR=[],acP=[],sR=0,sP=0,bgReal=[];
   for(var i=0;i<nDias;i++){
-    var fd=new Date(y,m,i+1);
-    labs.push(('0'+(i+1)).slice(-2)+' '+['D','L','M','X','J','V','S'][fd.getDay()]);
+    var fd=dias[i].f;
+    labs.push(('0'+dias[i].d).slice(-2)+(dos?'/'+('0'+(dias[i].m+1)).slice(-2):'')+' '+['D','L','M','X','J','V','S'][fd.getDay()]);
     sR+=real[i];sP+=plan[i];
     acR.push(i+1<=Math.max(corte,ultimoRep)?Math.round(sR):null);acP.push(Math.round(sP));
     bgReal.push(real[i]>=plan[i]||plan[i]===0?'rgba(27,201,67,.85)':'rgba(244,161,0,.85)');
@@ -3578,12 +3603,14 @@ function renderProduccion(){
   });
 
   // Semanal
-  var sem=semanasProd(y,m),sLab=[],sRe=[],sPl=[],sCu=[];
-  sem.forEach(function(w){
-    var r=0,pl=0;for(var d=w.ini;d<=w.fin;d++){r+=real[d-1];pl+=plan[d-1];}
-    sLab.push(('0'+w.ini).slice(-2)+'–'+('0'+w.fin).slice(-2));sRe.push(Math.round(r));sPl.push(Math.round(pl));
-    sCu.push(pl>0?Math.round(r/pl*100):null);
-  });
+  // Semanas de viernes a jueves de cada mes, como en sus hojas
+  var sLab=[],sRe=[],sPl=[],sCu=[];
+  meses.forEach(function(k){var q=k.split('-'),yy=+q[0],mm=+q[1]-1;
+    semanasProd(yy,mm).forEach(function(w){
+      var r=0,pl=0;for(var d=w.ini;d<=w.fin;d++){var i=pos[yy+'-'+mm+'-'+d];r+=real[i];pl+=plan[i];}
+      sLab.push(('0'+w.ini).slice(-2)+'–'+('0'+w.fin).slice(-2)+(dos?' '+MESES_ES[mm].slice(0,3).toLowerCase():''));sRe.push(Math.round(r));sPl.push(Math.round(pl));
+      sCu.push(pl>0?Math.round(r/pl*100):null);
+    });});
   destroyChart('chartProdSemanal');
   charts['chartProdSemanal']=new Chart(document.getElementById('chartProdSemanal').getContext('2d'),{
     data:{labels:sLab,datasets:[
@@ -3611,7 +3638,7 @@ function renderProduccion(){
       '<span class="area-pct '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</span></div>'+
       '<div class="area-bar"><div class="area-bar-fill" style="width:'+w.toFixed(1)+'%"></div></div>'+
       '<div class="area-sub"><span>Real '+fmtKg(o.real)+' kg</span><span>Plan '+fmtKg(o.plan)+' kg</span></div></div>';
-  }).join(''):'<div class="empty">Sin reportes en este mes</div>';
+  }).join(''):'<div class="empty">Sin reportes en este '+per+'</div>';
 
   // Tabla por OP y subestructura (mes) + acumulado total
   var pesos={};
@@ -3621,7 +3648,7 @@ function renderProduccion(){
     var k=r.subId||r.op,o=filas[k]||(filas[k]={op:r.op,subId:k,sub:r.sub,proyecto:r.proyecto,linea:r.linea,pr:0,rr:0,acum:0,ult:null});
     o.acum+=cN(r.real);
     if(cN(r.real)>0&&(!o.ult||r._d>o.ult))o.ult=r._d;
-    if(r._d.getFullYear()===y&&r._d.getMonth()===m){o.pr+=cN(r.plan);o.rr+=cN(r.real);}
+    if(iDe(r)>=0){o.pr+=cN(r.plan);o.rr+=cN(r.real);}
   });
   var lista=Object.values(filas).filter(function(o){return o.pr>0||o.rr>0;}).sort(function(a,b){return b.rr-a.rr;});
   document.getElementById('prodTablaBody').innerHTML=lista.length?lista.map(function(o){
@@ -3634,7 +3661,7 @@ function renderProduccion(){
       '<td class="num '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</td><td class="num">'+fmtKg(o.acum)+'</td>'+
       '<td class="num">'+(peso?fmtKg(peso):'—')+'</td><td class="num">'+(av===null?'—':Math.round(av*100)+'%')+'</td>'+
       '<td>'+(o.ult?fmtD(o.ult):'—')+'</td></tr>';
-  }).join(''):'<tr><td colspan="12" class="empty">Sin reportes en este mes para el filtro seleccionado</td></tr>';
+  }).join(''):'<tr><td colspan="12" class="empty">Sin reportes en este '+per+' para el filtro seleccionado</td></tr>';
 }
 
 // ── DEMO ──
