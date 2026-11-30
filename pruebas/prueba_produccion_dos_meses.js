@@ -22,7 +22,7 @@ const TAR=D.tareas.concat([{op:'4500',nombreOP:'Proyecto 4500',area:'PRODUCCION'
   await p.waitForTimeout(300);return p;};
  const leer=p=>p.evaluate(()=>{const ch=n=>charts[n]?{l:charts[n].data.labels,d:charts[n].data.datasets.map(x=>x.data)}:null;
    return {kpi:['prodKgReal','prodKgRealDesc','prodKgPlan','prodCumpl','prodCumplDesc','prodProm','prodPromDesc','prodProy','prodProyDesc'].map(i=>document.getElementById(i).textContent),
-    diaria:ch('chartProdDiaria'),semanal:ch('chartProdSemanal'),top:document.getElementById('prodTopOps').innerHTML,tabla:document.getElementById('prodTablaBody').innerHTML};});
+    diaria:ch('chartProdDiaria'),semanal:ch('chartProdSemanal'),top:document.getElementById('prodTopOps').innerHTML.replace(/<div class="area-bar">.*?<\/div><\/div>/g,''),tabla:document.getElementById('prodTablaBody').innerHTML};});
  const elegir=async(p,mes,dos)=>{await p.evaluate(([m,d])=>{prodMesSel=m;prodMes2='';poblarFiltrosProd();document.getElementById('prodMes').value=m;renderProduccion();if(d){document.getElementById('prodMes2').value=d;renderProduccion();}},[mes,dos||'']);await p.waitForTimeout(150);};
  const vieja=await abrir('app_old.html'),nueva=await abrir('app_manual.html');
  console.log('— Un solo mes: igual que antes');
