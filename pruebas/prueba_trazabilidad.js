@@ -20,7 +20,9 @@ function area(id,nombre,tareas,subs){
   c['4,38']=[D(1),null];for(let k=39;k<=45;k++)c['4,'+k]=['','='+colL(k-1)+'4+1'];   // calendario
   let r=6;subs.forEach(s=>{tareas.forEach((t,i)=>{if(i===0){if(s.op)c[r+',2']=[s.op,null];c[r+',11']=[s.sub,null];c[r+',12']=[s.peso,null];c[r+',13']=[s.sede,null];}
     c[r+',14']=[t,null];c[r+',16']=['Abierto',null];c[r+',19']=[s.kg||'',null];c[r+',37']=['',i===0?'=AJ'+r:'=AK'+(r-1)+'+AJ'+r];c[r+',38']=['','=Y(AL$4>=$AE'+r+'; AL$4<=$AG'+r+')'];r++;});});
-  return new Spreadsheet(id,{Cronograma:{cells:c,maxC:506}},nombre);}
+  const ss=new Spreadsheet(id,{Cronograma:{cells:c,maxC:506}},nombre);const sh=ss.getSheetByName('Cronograma');
+  let r0=6;subs.forEach(s=>{[11,12,13].forEach(col=>sh.merges.push({r:r0,c:col,nr:tareas.length,nc:1}));r0+=tareas.length;});   // como el archivo real: celdas combinadas por subestructura
+  return ss;}
 function colL(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
 const SUBS=[{op:'4103',sub:'PRIORIDAD (1-5)',peso:9264,sede:'BARRANQUILLA',kg:9264},{sub:'PRIORIDAD (6-10)',peso:4000,sede:'BARRANQUILLA'},{sub:'PRIORIDAD (6-10)',peso:4000,sede:'BOGOTÁ'},{op:'4999',sub:'Sin producción',peso:500,sede:'BOGOTÁ'}];
 const planBAQ={7:500,8:500,9:750,10:750,12:750,15:750},entBAQ={8:500,10:1000,13:1000,16:1500};
@@ -104,3 +106,19 @@ ok(sg.getRange(8,42).getValue()-D(17)===0&&sg.getRange(8,44).getValue()===4000,'
 correrProduccion(BAQ,'BARRANQUILLA',P49);ok(f(8).join()==='07/11,15/11,4100','Repetir la sincronización automática no duplica (sigue 4.100)');
 ok(fl(9).join()==='07/11,15/11,17/11,22/11,4000,1','Logística sigue con las fechas de Galvanizado');
 ok(String(cel(G,'Cronograma',8,14))==='Recepción Material'&&cel(G,'Cronograma',6,19)===9264&&cel(G,'Cronograma',8,16)==='Abierto','Tareas, estados y KG_AVANCE_ACUMULADO de Galvanizado sin cambios');
+
+console.log('— 5. Celdas combinadas y encabezados (v1.1)');
+const comb=(sh,c0,n)=>sh.merges.filter(m=>m.c>=c0&&m.c<c0+n).map(m=>m.r+'+'+m.nr+'@'+m.c).sort();
+const esperado=(c0,n,filas,alto)=>{const o=[];filas.forEach(r=>{for(let j=0;j<n;j++)o.push(r+'+'+alto+'@'+(c0+j));});return o.sort();};
+ok(JSON.stringify(comb(sg,38,8))===JSON.stringify(esperado(38,8,[6,8,10,12],2)),'Galvanizado: las 8 columnas quedan combinadas por subestructura, igual que PESO_KG_SUBESTRUCTURA (4 bloques × 8)');
+ok(JSON.stringify(comb(sl,38,6))===JSON.stringify(esperado(38,6,[6,9,12,15],3)),'Logística: las 6 columnas combinadas en bloques de 3 filas (una por subestructura u O.P. de un solo bloque)');
+ok(f(8).join()==='07/11,15/11,4100'&&sg.getRange(8,41).getFormula().startsWith('=IF($L8')&&sg.getRange(8,44).getValue()===4000,'Los datos y fórmulas quedan en la primera fila de cada bloque');
+const nComb=sg.combinaciones;boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');correrProduccion(BAQ,'BARRANQUILLA',P49);
+ok(sg.combinaciones===nComb,'Si ya están bien combinadas no se vuelven a tocar (botón y sincronización automática)');
+// Nueva subestructura agregada después: Galvanizado digitó en la 2.ª fila antes de que se combinara
+sg.getRange(14,2).setValue('4200');sg.getRange(14,11).setValue('Nueva');sg.getRange(14,12).setValue(800);sg.getRange(14,13).setValue('BOGOTÁ');sg.getRange(14,14).setValue('Recepción Material');sg.getRange(15,14).setValue('Galvanizado');
+[11,12,13].forEach(c=>sg.merges.push({r:14,c,nr:2,nc:1}));sg.getRange(15,44).setValue(300);
+boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');
+ok(comb(sg,38,8).filter(x=>x.startsWith('14+2@')).length===8&&sg.getRange(14,44).getValue()===300&&sg.getRange(15,44).getValue()==='','Subestructura nueva: se combina y los 300 kg digitados en la 2.ª fila suben a la primera (no se pierden)');
+const FG=global.FONDOS['Cronograma'],LG=global.LETRAS['Cronograma'];
+ok(FG['5,38']==='#1f4e79'&&FG['5,41']==='#38761d'&&FG['5,42']==='#b45f06'&&LG['5,38']==='#ffffff','Encabezados con fondo oscuro (azul automático, verde semáforo, naranja lo que digita Galvanizado) y letra blanca');

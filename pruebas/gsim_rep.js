@@ -48,9 +48,17 @@ class Range {
   setDataValidation(v) { const D = (global.VALIDACIONES = global.VALIDACIONES || {}); D[this.sh.name + '!' + this.getA1Notation()] = true; return this._px; }
   setNumberFormat(f) { const F = (global.FORMATOS = global.FORMATOS || {}); F[this.sh.name + '!' + this.getA1Notation()] = f; return this._px; }
   clearContent() { this._each((r, c) => this.sh.cells.delete(r + ',' + c)); return this._px; }
+  setBackgrounds(m) { const nm = this.sh.name; const F = (global.FONDOS = global.FONDOS || {}); F[nm] = F[nm] || {}; this._each((r, c) => { F[nm][r + ',' + c] = m[r - this.r][c - this.c]; }); return this._px; }
+  setFontColor(col) { const nm = this.sh.name; const F = (global.LETRAS = global.LETRAS || {}); F[nm] = F[nm] || {}; this._each((r, c) => { F[nm][r + ',' + c] = col; }); return this._px; }
+  _cruza(m) { return m.r < this.r + this.nr && m.r + m.nr > this.r && m.c < this.c + this.nc && m.c + m.nc > this.c; }
+  getMergedRanges() { return this.sh.merges.filter(m => this._cruza(m)).map(m => new Range(this.sh, m.r, m.c, m.nr, m.nc)); }
+  breakApart() { this.sh.merges = this.sh.merges.filter(m => !this._cruza(m)); return this._px; }
+  mergeVertically() { if (this.sh.merges.some(m => this._cruza(m))) throw new Error('mergeVertically: ya hay combinadas');
+    for (let j = 0; j < this.nc; j++) { for (let i = 1; i < this.nr; i++) this.sh.cells.delete((this.r + i) + ',' + (this.c + j)); this.sh.merges.push({ r: this.r, c: this.c + j, nr: this.nr, nc: 1 }); }
+    this.sh.combinaciones = (this.sh.combinaciones || 0) + 1; return this._px; }
 }
 class Sheet {
-  constructor(ss, name, data) { this.ss = ss; this.name = name; this.cells = new Map(); this.hidden = false; this.cf = []; this.columnasInsertadas = []; this.maxR = (data && data.maxR) || 1000; this.maxC = (data && data.maxC) || 60;
+  constructor(ss, name, data) { this.ss = ss; this.name = name; this.cells = new Map(); this.hidden = false; this.cf = []; this.columnasInsertadas = []; this.merges = []; this.maxR = (data && data.maxR) || 1000; this.maxC = (data && data.maxC) || 60;
     if (data) for (const [k, [v, f]] of Object.entries(data.cells)) this.cells.set(k, { v, f });
     const px = new Proxy(this, { get: (t, p) => (p in t ? t[p] : (typeof p === 'string' ? (() => px) : undefined)) }); this._px = px; return px; }
   _valor(r, c) { const x = this.cells.get(r + ',' + c); if (!x) return ''; if (x.f && (x.v === undefined || x.v === null)) return ''; return x.v === null || x.v === undefined ? '' : dec(x.v); }
@@ -86,6 +94,7 @@ class Sheet {
     const nuevo = new Map(); for (const [k, x] of this.cells) { const [r, c] = k.split(',').map(Number); nuevo.set(r + ',' + (c > c0 ? c + n : c), x); } this.cells = nuevo; this.maxC += n;
     const N = global.NOTAS || {}, pre = this.name + '!', mov = {}; for (const k of Object.keys(N)) if (k.startsWith(pre)) { const [r, c] = k.slice(pre.length).split(',').map(Number); mov[pre + r + ',' + (c > c0 ? c + n : c)] = N[k]; delete N[k]; } Object.assign(N, mov);
     for (const x of this.cells.values()) if (x.f) x.f = x.f.replace(/(^|[^A-Za-z_!'])(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (m, a, d1, col, d2, row) => { const cn = colNum(col); return a + d1 + (cn > c0 ? colLet(cn + n) : col) + d2 + row; });
+    this.merges.forEach(m => { if (m.c > c0) m.c += n; else if (m.c + m.nc - 1 > c0) m.nc += n; });
     this.columnasInsertadas.push([c0, n]); return this._px; }
   getConditionalFormatRules() { return this.cf.slice(); } setConditionalFormatRules(r) { this.cf = r.slice(); return this._px; }
 }

@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.0 · 03-12-2026)
+//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.1 · 03-12-2026)
 //  Mismo archivo en 4 proyectos: Producción V2 Bogotá, Producción V2 Barranquilla,
 //  Galvanizado y Logística. No cambia nada de lo que ya existe en esos archivos.
 //
@@ -20,7 +20,7 @@
 //  Siempre se ESCRIBEN valores (no se suman): repetir la sincronización da el mismo resultado.
 // ════════════════════════════════════════════════════════════════════════════
 var TRAZ = {
-  VERSION: '1.0',
+  VERSION: '1.1',
   IDS: {
     PROD_BOGOTA:       '1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',
     PROD_BARRANQUILLA: '1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',
@@ -54,7 +54,9 @@ var TRAZ = {
   ],
   TOL: 0.0005,
   PROTECCION: 'TRAZABILIDAD: lo llena la sincronización',
-  COLOR_SYNC: '#dbe9f6', COLOR_MANUAL: '#fff2cc', COLOR_FX: '#e8f0e4'
+  COLOR_SYNC: '#dbe9f6', COLOR_MANUAL: '#fff2cc', COLOR_FX: '#e8f0e4',
+  // Encabezados oscuros para que se lea la letra blanca (v1.1)
+  ENC_SYNC: '#1f4e79', ENC_MANUAL: '#b45f06', ENC_FX: '#38761d', ENC_LETRA: '#ffffff'
 };
 
 // ───────────────────────── utilidades ─────────────────────────
@@ -215,7 +217,6 @@ function trazPrepararColumnas_(sh, def) {
   sh.getRange(TRAZ.FILA_INI, c0, filas, n).clearContent().clearDataValidations().clearNote();
   def.forEach(function(d, i) {
     var col = c0 + i, rgEnc = sh.getRange(TRAZ.FILA_ENC, col), rg = sh.getRange(TRAZ.FILA_INI, col, filas, 1);
-    rgEnc.setBackground(d[1] === 'G' ? TRAZ.COLOR_MANUAL : d[1] === 'F' ? TRAZ.COLOR_FX : TRAZ.COLOR_SYNC);
     rgEnc.setNote(d[1] === 'G' ? 'Lo registra Galvanizado.' : d[1] === 'F' ? 'Fórmula automática (semáforo).' : 'Lo llena la sincronización de trazabilidad. No se digita.');
     if (/^FECHA_/.test(d[0])) rg.setNumberFormat('dd/mm/yyyy');
     else if (/^KG_/.test(d[0])) rg.setNumberFormat('#,##0 "kg"');
@@ -231,6 +232,64 @@ function trazPrepararColumnas_(sh, def) {
   });
   sh.setColumnWidths(c0, n, 120);
   return { cols: trazColumnas_(sh, def), creadas: true };
+}
+
+/** Encabezados de trazabilidad con fondo oscuro y letra blanca (se reaplica en cada sincronización). */
+function trazEstiloEncabezados_(sh, def, cols) {
+  var c0 = cols[def[0][0]], n = def.length;
+  var fondos = [def.map(function(d) { return d[1] === 'G' ? TRAZ.ENC_MANUAL : d[1] === 'F' ? TRAZ.ENC_FX : TRAZ.ENC_SYNC; })];
+  sh.getRange(TRAZ.FILA_ENC, c0, 1, n).setBackgrounds(fondos).setFontColor(TRAZ.ENC_LETRA).setFontWeight('bold');
+}
+
+/**
+ * Combina las celdas de trazabilidad igual que la columna PESO_KG_SUBESTRUCTURA: un bloque por
+ * subestructura (o por O.P. cuando es un solo bloque). Solo cambia lo que no coincide.
+ * Si alguien digitó un valor en una fila que no es la primera del bloque, lo sube antes de combinar.
+ * Devuelve el número de bloques combinados.
+ */
+function trazCombinar_(sh, def, cols) {
+  var last = sh.getLastRow(); if (last < TRAZ.FILA_INI) return 0;
+  var enc = trazEncabezados_(sh), cPeso = enc['PESO_KG_SUBESTRUCTURA'] || 12, nF = last - TRAZ.FILA_INI + 1;
+  var c0 = cols[def[0][0]], n = def.length;
+  var bloques = sh.getRange(TRAZ.FILA_INI, cPeso, nF, 1).getMergedRanges()
+    .filter(function(r) { return r.getNumRows() > 1 && r.getRow() >= TRAZ.FILA_INI; })
+    .map(function(r) { return [r.getRow(), r.getNumRows()]; });
+  var quiero = {}, tiene = {};
+  bloques.forEach(function(b) { for (var j = 0; j < n; j++) quiero[b[0] + '|' + b[1] + '|' + (c0 + j)] = 1; });
+  var actuales = sh.getRange(TRAZ.FILA_INI, c0, nF, n).getMergedRanges(), sobran = [];
+  actuales.forEach(function(r) {
+    var k = r.getRow() + '|' + r.getNumRows() + '|' + r.getColumn();
+    if (r.getNumColumns() === 1 && quiero[k]) tiene[k] = 1; else sobran.push(r);
+  });
+  var faltan = bloques.filter(function(b) { for (var j = 0; j < n; j++) if (!tiene[b[0] + '|' + b[1] + '|' + (c0 + j)]) return true; return false; });
+  if (!sobran.length && !faltan.length) return 0;
+  sobran.forEach(function(r) { r.breakApart(); });
+  if (faltan.length) {
+    var rg = sh.getRange(TRAZ.FILA_INI, c0, nF, n), v = rg.getValues(), cambio = false;
+    faltan.forEach(function(b) {
+      def.forEach(function(d, j) {
+        if (d[1] !== 'G') return;
+        var i0 = b[0] - TRAZ.FILA_INI;
+        for (var k = 1; k < b[1]; k++) {
+          var x = v[i0 + k] && v[i0 + k][j];
+          if (x === '' || x === null || x === undefined) continue;
+          if (v[i0][j] === '' || v[i0][j] === null) v[i0][j] = x;
+          v[i0 + k][j] = ''; cambio = true;
+        }
+      });
+    });
+    if (cambio) def.forEach(function(d, j) {
+      if (d[1] === 'G') sh.getRange(TRAZ.FILA_INI, c0 + j, nF, 1).setValues(v.map(function(r) { return [r[j]]; }));
+    });
+    faltan.forEach(function(b) { sh.getRange(b[0], c0, b[1], n).breakApart().mergeVertically().setVerticalAlignment('middle'); });
+  }
+  return faltan.length;
+}
+
+/** Formato de cada sincronización: encabezados y celdas combinadas. No detiene la sincronización si falla. */
+function trazFormato_(sh, def, cols) {
+  try { trazEstiloEncabezados_(sh, def, cols); } catch (e) {}
+  try { return trazCombinar_(sh, def, cols); } catch (e) { return -1; }
 }
 
 /** Semáforo: 🔴 0 % · 🟡 entre 0 y 100 % · 🟢 100 % o más (el valor real se conserva). */
@@ -252,6 +311,7 @@ function trazSemaforo_(sh, rg) {
  */
 function trazLlenarGalvanizado_(shG, resumen) {
   var cols = trazColumnas_(shG, TRAZ.GALV); if (!cols) return null;
+  trazFormato_(shG, TRAZ.GALV, cols);
   var enc = trazEncabezados_(shG), cPeso = enc['PESO_KG_SUBESTRUCTURA'] || 12;
   var subs = trazSubsArea_(shG, enc), idx = trazIndexar_(resumen), last = shG.getLastRow(), nF = last - TRAZ.FILA_INI + 1;
   var res = { actualizadas: 0, sinProduccion: [], difPeso: [], exceso: [] };
@@ -307,6 +367,7 @@ function trazLeerCopiaGalv_(ssL) {
 /** Llena las 6 columnas de Logística con las fechas de Producción y lo registrado por Galvanizado. */
 function trazLlenarLogistica_(shL, resumen, galv) {
   var cols = trazColumnas_(shL, TRAZ.LOG); if (!cols) return null;
+  trazFormato_(shL, TRAZ.LOG, cols);
   var enc = trazEncabezados_(shL), subs = trazSubsArea_(shL, enc), last = shL.getLastRow();
   var res = { actualizadas: 0, sinProduccion: [], sinGalvanizado: [] };
   if (last < TRAZ.FILA_INI) return res;
