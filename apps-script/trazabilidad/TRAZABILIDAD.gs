@@ -78,6 +78,23 @@ function trazFecha_(v) { return (v instanceof Date && !isNaN(v) && v.getFullYear
 function trazColLetra_(c) { var s = ''; while (c > 0) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; }
 function trazClave_(op, sub, planta) { return String(op).trim().replace(/\.0$/, '') + '|' + trazNorm_(sub) + '|' + planta; }
 
+/**
+ * Separador de argumentos del archivo (las plantillas de las áreas usan ";" por su configuración regional).
+ * Se toma de las fórmulas que ya tiene el Cronograma; si no hay ninguna con argumentos, ";".
+ */
+var _TRAZ_SEP = {};
+function trazSep_(sh) {
+  var id = sh.getParent().getId(); if (_TRAZ_SEP[id]) return _TRAZ_SEP[id];
+  var sep = '', f = sh.getRange(1, 1, Math.min(8, sh.getMaxRows()), Math.min(80, sh.getMaxColumns())).getFormulas();
+  for (var i = 0; i < f.length && !sep; i++) for (var j = 0; j < f[i].length && !sep; j++) {
+    var t = String(f[i][j]).replace(/"[^"]*"/g, '');
+    if (/\(/.test(t)) { if (t.indexOf(';') >= 0) sep = ';'; else if (t.indexOf(',') >= 0) sep = ','; }
+  }
+  return (_TRAZ_SEP[id] = sep || ';');
+}
+/** Fórmula escrita con comas → con el separador del archivo. */
+function trazFx_(sh, f) { return trazSep_(sh) === ';' ? f.replace(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/g, ';') : f; }
+
 /** Columnas del Cronograma por encabezado (fila 5). */
 function trazEncabezados_(sh) {
   var ancho = sh.getLastColumn(), enc = sh.getRange(TRAZ.FILA_ENC, 1, 1, ancho).getDisplayValues()[0], m = {};
@@ -220,9 +237,9 @@ function trazPrepararColumnas_(sh, def) {
 function trazSemaforo_(sh, rg) {
   var a1 = rg.getCell(1, 1).getA1Notation(), reglas = sh.getConditionalFormatRules();
   var nuevas = [
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER(' + a1 + '),' + a1 + '>=' + (1 - TRAZ.TOL) + ')').setBackground('#b7e1cd').setFontColor('#0b6b2e').setRanges([rg]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER(' + a1 + '),' + a1 + '>0)').setBackground('#fde293').setFontColor('#7a5200').setRanges([rg]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER(' + a1 + '),' + a1 + '<=0)').setBackground('#f4c7c3').setFontColor('#a50e0e').setRanges([rg]).build()
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(trazFx_(sh, '=AND(ISNUMBER(' + a1 + '),' + a1 + '>=' + Math.round((1 - TRAZ.TOL) * 10000) + '/10000)')).setBackground('#b7e1cd').setFontColor('#0b6b2e').setRanges([rg]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(trazFx_(sh, '=AND(ISNUMBER(' + a1 + '),' + a1 + '>0)')).setBackground('#fde293').setFontColor('#7a5200').setRanges([rg]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(trazFx_(sh, '=AND(ISNUMBER(' + a1 + '),' + a1 + '<=0)')).setBackground('#f4c7c3').setFontColor('#a50e0e').setRanges([rg]).build()
   ];
   sh.setConditionalFormatRules(nuevas.concat(reglas));
 }
@@ -244,8 +261,8 @@ function trazLlenarGalvanizado_(shG, resumen) {
   var L = trazColLetra_(cPeso), R = trazColLetra_(cols['KG_RECIBIDOS_EN_NEGRO']), E = trazColLetra_(cols['KG_ENTREGADOS_A_LOGISTICA']);
   subs.forEach(function(s) {
     var i = s.fila - TRAZ.FILA_INI, f = s.fila, r = trazBuscar_(idx.mapa, idx.porOp, s.op, s.sub, s.planta);
-    fxR[i][0] = '=IF($' + L + f + '="","",IFERROR(N(' + R + f + ')/$' + L + f + ',""))';
-    fxE[i][0] = '=IF($' + L + f + '="","",IFERROR(N(' + E + f + ')/$' + L + f + ',""))';
+    fxR[i][0] = trazFx_(shG, '=IF($' + L + f + '="","",IFERROR(N(' + R + f + ')/$' + L + f + ',""))');
+    fxE[i][0] = trazFx_(shG, '=IF($' + L + f + '="","",IFERROR(N(' + E + f + ')/$' + L + f + ',""))');
     if (!r) { res.sinProduccion.push(s.op + ' · ' + s.sub + ' (' + (s.planta || 'sin planta') + ')'); return; }
     ini[i][0] = r.ini || ''; fin[i][0] = r.fin || ''; negro[i][0] = r.negro;
     res.actualizadas++;

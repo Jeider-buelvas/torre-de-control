@@ -66,10 +66,11 @@ ok(f(8).join()==='07/11,15/11,4000','4103 · PRIORIDAD (6-10) · Barranquilla: 0
 ok(f(10).join()==='02/11,Pendiente,600','4103 · PRIORIDAD (6-10) · Bogotá: 02/11 · Pendiente · 600 kg (sin mezclar plantas)');
 ok(f(6).join()===',,0'&&f(8).join()==='07/11,15/11,4000','Dos subestructuras de la misma O.P. y planta no se mezclan: PRIORIDAD (1-5) sin planeación (vacío, 0 kg 🔴) y PRIORIDAD (6-10) con sus datos');
 ok(f(9).join()===',,'&&f(11).join()===',,','La segunda fila de cada subestructura queda vacía');
-ok(sg.getRange(8,41).getFormula()==='=IF($L8="","",IFERROR(N(AN8)/$L8,""))','Semáforo de recepción = kg recibidos ÷ PESO_KG_SUBESTRUCTURA de Galvanizado');
+ok(sg.getRange(8,41).getFormula()==='=IF($L8="";"";IFERROR(N(AN8)/$L8;""))','Semáforo de recepción = kg recibidos ÷ PESO_KG_SUBESTRUCTURA de Galvanizado');
 const sem=v=>v<=0?'🔴':v>=0.9995?'🟢':'🟡';
 ok([0,2000,3500,4000].map(k=>sem(k/4000)+Math.round(k/4000*1000)/10+'%').join(' ')==='🔴0% 🟡50% 🟡87.5% 🟢100%','Colores: 0 → 🔴 · 2.000 → 🟡 50 % · 3.500 → 🟡 87,5 % · 4.000 → 🟢 100 %');
 ok(sg.cf&&sg.cf.length===6&&sg.cf[0].rangos[0].startsWith('AU6')===false&&sg.cf.some(x=>x.rangos[0].startsWith('AO6'))&&sg.cf.some(x=>x.rangos[0].startsWith('AS6')),'Reglas de color en las columnas % (recepción AO y entrega AS)');
+ok(sg.cf.filter(x=>/^=AND\(ISNUMBER\(AO6\);AO6/.test(x.f)).length===3,'Las reglas de color usan el separador «;» del archivo: '+sg.cf.find(x=>/AO6/.test(x.f)).f);
 const P=global.PROTECCIONES.filter(p=>p.desc.startsWith('TRAZABILIDAD'));
 ok(['AL6','AM6','AN6','AO6','AS6'].every(a=>P.some(p=>p.a1.startsWith(a)&&p.aviso))&&!['AP6','AQ6','AR6'].some(a=>P.some(p=>p.a1.startsWith(a))),'Columnas automáticas protegidas con aviso; las de Galvanizado (AP, AQ, AR) quedan libres para digitar');
 ok(/Sin datos en Producción \(1\):\n• 4999/.test(eg.alertas.slice(-1)[0]),'El aviso lista lo que no está en Producción (4999)');
@@ -79,7 +80,7 @@ sg.getRange(8,42).setValue(D(17));sg.getRange(8,43).setValue(D(22));sg.getRange(
 sg.getRange(10,42).setValue(D(5));sg.getRange(10,44).setValue(1000);
 const antes=foto(sg);eg=boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');
 ok(foto(sg)===antes&&sg.columnasInsertadas.length===1,'Presionar el botón 3 veces: mismo resultado, sin duplicar kg ni columnas, y respeta lo que digitó Galvanizado');
-ok(sg.getRange(8,45).getFormula()==='=IF($L8="","",IFERROR(N(AR8)/$L8,""))'&&sg.getRange(9,45).getFormula()==='','Semáforo de entrega a Logística = kg entregados a Logística ÷ peso (4.000/4.000 🟢 · 1.000/4.000 🟡 25 %)');
+ok(sg.getRange(8,45).getFormula()==='=IF($L8="";"";IFERROR(N(AR8)/$L8;""))'&&sg.getRange(9,45).getFormula()==='','Semáforo de entrega a Logística = kg entregados a Logística ÷ peso (4.000/4.000 🟢 · 1.000/4.000 🟡 25 %)');
 
 console.log('— 3. Logística: «🔄 Sincronizar fechas de Galvanizado»');
 const LB=AS+'logistica/BOTONES_LOGISTICA.gs';

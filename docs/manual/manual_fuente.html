@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.8 (archivos Bogotá y Barranquilla) · App web 30/11/2026</td>
+<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.9 (archivos Bogotá y Barranquilla) · Trazabilidad v1.0 · App web 30/11/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -175,6 +175,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>03/12/2026</td>
+<td>v3.3</td>
+<td><strong>🔗 Trazabilidad Producción → Galvanizado → Logística</strong>: fechas previstas de Producción, kg recibidos en negro, entregas de Galvanizado a Logística y semáforos (6.6; Producción V2 v4.9)</td>
+</tr>
 <tr>
 <td>30/11/2026</td>
 <td>v3.3</td>
@@ -327,7 +332,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>PLANTILLA_LOOKER_PRODUCCION_V2 (Barranquilla) y PLANTILLA_LOOKER_PRODUCCION_V2_BOGOTA</td>
 <td>Google Sheets + Apps Script</td>
-<td>v4.8</td>
+<td>v4.9</td>
 <td>Un archivo por planta: cronograma de Producción y hojas mensuales con kg fabricados y kg entregados en negro por día; sincroniza las dos tareas al cronograma</td>
 </tr>
 <tr>
@@ -1007,6 +1012,67 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </ul>
 <h3 id="65-correccion-de-una-fecha-protegida">6.5 Corrección de una fecha protegida</h3>
 <p>La hace un correo incluido en AUTORIZADOS_FECHAS, editando la celda en el cronograma del área. El cambio se conserva y queda en el Historial como "Cambio autorizado".</p>
+<h3 id="66-trazabilidad">6.6 🔗 Trazabilidad Producción → Galvanizado → Logística</h3>
+<p>Cada <strong>O.P. + subestructura + planta</strong> lleva sus propias fechas y kilos a lo largo de la cadena. Así Galvanizado sabe cuándo recibirá material y Logística cuándo lo tendrá listo, sin pedir la información a mano.</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Columna (después de %_TAREAS_ACUMULADO_PLANEADO)</th>
+<th>Quién la llena</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Galvanizado</td>
+<td>FECHA_INICIO_PRODUCCION_PREVISTA</td>
+<td>Automática: primer día con PLANEADO mayor que 0 en las hojas del mes de Producción</td>
+</tr>
+<tr>
+<td>Galvanizado</td>
+<td>FECHA_FIN_PRODUCCION_PREVISTA</td>
+<td>Automática: día en que el planeado acumulado alcanza el peso de la subestructura; «Pendiente» si todavía no lo alcanza</td>
+</tr>
+<tr>
+<td>Galvanizado</td>
+<td>KG_RECIBIDOS_EN_NEGRO</td>
+<td>Automática: suma de la fila ENTREGA MATERIAL EN NEGRO de Producción (no se mezcla con TOTAL REAL INF. PRODUCCION)</td>
+</tr>
+<tr>
+<td>Galvanizado</td>
+<td>%_RECEPCION_EN_NEGRO</td>
+<td>Fórmula: kg recibidos ÷ PESO_KG_SUBESTRUCTURA de Galvanizado, con semáforo</td>
+</tr>
+<tr>
+<td>Galvanizado</td>
+<td>FECHA_INICIO / FECHA_FIN_ENTREGA_LOGISTICA</td>
+<td><strong>La digita Galvanizado</strong> (columnas amarillas)</td>
+</tr>
+<tr>
+<td>Galvanizado</td>
+<td>KG_ENTREGADOS_A_LOGISTICA</td>
+<td><strong>La digita Galvanizado</strong>: kg acumulados entregados a Logística</td>
+</tr>
+<tr>
+<td>Galvanizado</td>
+<td>%_ENTREGA_A_LOGISTICA</td>
+<td>Fórmula: kg entregados a Logística ÷ peso, con semáforo</td>
+</tr>
+<tr>
+<td>Logística</td>
+<td>Fechas de Producción (inicio y fin previstas), fechas de entrega de Galvanizado, KG_ENTREGADOS_POR_GALVANIZADO y %_ENTREGA_GALVANIZADO</td>
+<td>Automáticas, con semáforo</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Semáforo:</strong> 🔴 0 % (sin recepción o sin entrega) · 🟡 parcial · 🟢 completo. Si llega más de lo esperado se conserva el valor real y la celda muestra un aviso.</li>
+<li><strong>Fechas previstas vs. reales:</strong> las fechas de Producción que se envían son las de su <em>planeación</em>; no son las fechas reales de fabricación ni las de entrega en negro.</li>
+<li><strong>Automático:</strong> cada hora, y cada vez que Producción usa 🔄 Sincronizar diario → Cronograma, se actualizan Galvanizado y Logística.</li>
+<li><strong>Botones:</strong> en Galvanizado, menú <strong>🔗 Trazabilidad → 🔄 Sincronizar fechas de Producción</strong>; en Logística, <strong>🔗 Trazabilidad → 🔄 Sincronizar fechas de Galvanizado</strong>. La primera vez agregan las columnas y Google pide autorizar el script.</li>
+<li>La sincronización escribe valores (no suma): presionarla varias veces no duplica nada. Solo toca sus columnas: no cambia kg fabricados, tareas, estados ni fechas de las áreas. Las columnas automáticas están protegidas con aviso.</li>
+<li>El aviso del botón lista las subestructuras sin datos en Producción y las que tienen un peso distinto en Producción y en Galvanizado.</li>
+</ul>
 <h2 id="7-manual-de-usuario-app-web-torre-de-control">7. Manual de usuario — App web Torre de Control</h2>
 <p>La App es de consulta: muestra en un solo lugar lo que registran Comercial, las áreas y Producción. Los datos no se editan aquí, salvo las Tareas de la O.P.</p>
 <h3 id="71-ingreso">7.1 Ingreso</h3>
@@ -1529,7 +1595,12 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Producción V2 (mismo código en Bogotá y Barranquilla)</td>
 <td>PRODUCCION_V2</td>
-<td>v4.8</td>
+<td>v4.9</td>
+</tr>
+<tr>
+<td>Trazabilidad (mismo archivo en Producción Bogotá y Barranquilla, Galvanizado y Logística)</td>
+<td>TRAZABILIDAD</td>
+<td>v1.0</td>
 </tr>
 <tr>
 <td>App web</td>
@@ -2013,7 +2084,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tbody>
 <tr>
 <td>A</td>
-<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.8</td>
+<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.9, TRAZABILIDAD v1.0</td>
 </tr>
 <tr>
 <td>B</td>
@@ -2072,7 +2143,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>1.4</td>
 <td>24/11/2026</td>
-<td>Torre de Control v3.3: Resumen de tareas (7.10), Embudo de O.P. (7.11), OPs Terminadas / Histórico (7.12 y PR-11), botón ⟳ Actualizar (7.1), enlace al grupo de WhatsApp (7.1), prioridad y orden en Producción (6.4), estados por kg y estado manual solo en Compras (6.2, 6.3 y 9.1), «En Proceso» en lugar de «En pausa», capturas nuevas y versiones. 26/11: prioridad de Producción por hoja mensual y retiro de las tareas antiguas de Producción (6.4). 30/11: Producción diaria con varios meses y paginador (7.13), Buscar O.P. (7.5)</td>
+<td>Torre de Control v3.3: Resumen de tareas (7.10), Embudo de O.P. (7.11), OPs Terminadas / Histórico (7.12 y PR-11), botón ⟳ Actualizar (7.1), enlace al grupo de WhatsApp (7.1), prioridad y orden en Producción (6.4), estados por kg y estado manual solo en Compras (6.2, 6.3 y 9.1), «En Proceso» en lugar de «En pausa», capturas nuevas y versiones. 26/11: prioridad de Producción por hoja mensual y retiro de las tareas antiguas de Producción (6.4). 30/11: Producción diaria con varios meses y paginador (7.13), Buscar O.P. (7.5). 03/12: trazabilidad Producción → Galvanizado → Logística (6.6)</td>
 <td>Jeider Buelvas — Desarrollo Full Stack</td>
 </tr>
 <tr>
