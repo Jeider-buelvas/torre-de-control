@@ -37,10 +37,20 @@ class Range {
   setValue(v) { this._each((r, c) => this._set(r, c, v)); return this._px; }
   setValues(m) { if (m.length !== this.nr || m.some(f => f.length !== this.nc)) throw new Error('setValues: dimensiones'); this._each((r, c) => this._set(r, c, m[r - this.r][c - this.c])); return this._px; }
   setFormula(f) { return this.setValue(f); }
+  setFormulas(m) { return this.setValues(m); }
+  setNotes(m) { this._each((r, c) => { const N = (global.NOTAS = global.NOTAS || {}); N[this.sh.name + '!' + r + ',' + c] = String(m[r - this.r][c - this.c] || ''); }); return this._px; }
+  getNotes() { return this._each((r, c) => ((global.NOTAS || {})[this.sh.name + '!' + r + ',' + c]) || ''); }
+  clearNote() { this._each((r, c) => { const N = global.NOTAS || {}; delete N[this.sh.name + '!' + r + ',' + c]; }); return this._px; }
+  getCell(i, j) { return new Range(this.sh, this.r + i - 1, this.c + j - 1, 1, 1); }
+  getA1Notation() { return colLet(this.c) + this.r + (this.nr > 1 || this.nc > 1 ? ':' + colLet(this.c + this.nc - 1) + (this.r + this.nr - 1) : ''); }
+  protect() { const P = (global.PROTECCIONES = global.PROTECCIONES || []); const p = { hoja: this.sh.name, a1: this.getA1Notation(), aviso: false, desc: '' };
+    P.push(p); const o = { setWarningOnly: v => { p.aviso = v; return o; }, setDescription: d => { p.desc = d; return o; } }; return o; }
+  setDataValidation(v) { const D = (global.VALIDACIONES = global.VALIDACIONES || {}); D[this.sh.name + '!' + this.getA1Notation()] = true; return this._px; }
+  setNumberFormat(f) { const F = (global.FORMATOS = global.FORMATOS || {}); F[this.sh.name + '!' + this.getA1Notation()] = f; return this._px; }
   clearContent() { this._each((r, c) => this.sh.cells.delete(r + ',' + c)); return this._px; }
 }
 class Sheet {
-  constructor(ss, name, data) { this.ss = ss; this.name = name; this.cells = new Map(); this.hidden = false; this.maxR = (data && data.maxR) || 1000; this.maxC = (data && data.maxC) || 60;
+  constructor(ss, name, data) { this.ss = ss; this.name = name; this.cells = new Map(); this.hidden = false; this.cf = []; this.columnasInsertadas = []; this.maxR = (data && data.maxR) || 1000; this.maxC = (data && data.maxC) || 60;
     if (data) for (const [k, [v, f]] of Object.entries(data.cells)) this.cells.set(k, { v, f });
     const px = new Proxy(this, { get: (t, p) => (p in t ? t[p] : (typeof p === 'string' ? (() => px) : undefined)) }); this._px = px; return px; }
   _valor(r, c) { const x = this.cells.get(r + ',' + c); if (!x) return ''; if (x.f && (x.v === undefined || x.v === null)) return ''; return x.v === null || x.v === undefined ? '' : dec(x.v); }
@@ -72,7 +82,12 @@ class Sheet {
   clear() { this.cells = new Map(); return this._px; }
   getFilter() { return null; }
   hideSheet() { this.hidden = true; return this._px; }
-  copyTo(ss) { const c = new Sheet(ss, 'Copia de ' + this.name, null); for (const [k, x] of this.cells) c.cells.set(k, { v: x.v, f: x.f }); c.maxR = this.maxR; c.maxC = this.maxC; ss.sheets.push(c); return c; } insertColumnsAfter(c, n) { this.maxC += n; return this._px; }
+  copyTo(ss) { const c = new Sheet(ss, 'Copia de ' + this.name, null); for (const [k, x] of this.cells) c.cells.set(k, { v: x.v, f: x.f }); c.maxR = this.maxR; c.maxC = this.maxC; ss.sheets.push(c); return c; } insertColumnsAfter(c0, n) {   // corre a la derecha las celdas después de c0 y sus referencias de columna en las fórmulas de esta hoja
+    const nuevo = new Map(); for (const [k, x] of this.cells) { const [r, c] = k.split(',').map(Number); nuevo.set(r + ',' + (c > c0 ? c + n : c), x); } this.cells = nuevo; this.maxC += n;
+    const N = global.NOTAS || {}, pre = this.name + '!', mov = {}; for (const k of Object.keys(N)) if (k.startsWith(pre)) { const [r, c] = k.slice(pre.length).split(',').map(Number); mov[pre + r + ',' + (c > c0 ? c + n : c)] = N[k]; delete N[k]; } Object.assign(N, mov);
+    for (const x of this.cells.values()) if (x.f) x.f = x.f.replace(/(^|[^A-Za-z_!'])(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (m, a, d1, col, d2, row) => { const cn = colNum(col); return a + d1 + (cn > c0 ? colLet(cn + n) : col) + d2 + row; });
+    this.columnasInsertadas.push([c0, n]); return this._px; }
+  getConditionalFormatRules() { return this.cf.slice(); } setConditionalFormatRules(r) { this.cf = r.slice(); return this._px; }
 }
 class Spreadsheet {
   constructor(id, data, nombre) { this.id = id; this.nombre = nombre; this.sheets = []; this.toasts = []; if (data) for (const [n, h] of Object.entries(data)) this.sheets.push(new Sheet(this, n, h)); this.activa = this.sheets[0];
@@ -81,13 +96,13 @@ class Spreadsheet {
   toast(m) { this.toasts.push(String(m)); } setActiveSheet(s) { this.activa = s; return s; } getActiveSheet() { return this.activa; }
   deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); }
   moveActiveSheet(i) { const s = this.activa; this.sheets = this.sheets.filter(x => x !== s); this.sheets.splice(i - 1, 0, s); }
-  insertSheet(n) { const s = new Sheet(this, n, null); this.sheets.push(s); this.activa = s; return s; }
+  insertSheet(n, i) { const s = new Sheet(this, n, null); this.sheets.push(s); this.activa = s; return s; }
   toJSON() { const o = {}; for (const s of this.sheets) { const cells = {}; for (const [k, x] of s.cells) cells[k] = [encV(x.v === undefined ? null : x.v), x.f || null]; o[s.name] = { cells }; } return o; }
 }
 function entorno(archivos, activo, op) {
   op = op || {}; const alertas = [], logs = [], docProps = op.docProps || {};
   const chain = () => { const p = new Proxy(function () {}, { get: (t, k) => (k === 'build' ? () => ({}) : () => p), apply: () => p }); return p; };
-  return { G: { SpreadsheetApp: { getActiveSpreadsheet: () => activo, openById: id => archivos[id], getActive: () => activo, getUi: () => { if (op.sinUi) throw new Error('sin UI'); return { alert: (a, b) => { alertas.push(String(b && typeof b === 'string' ? a + ' | ' + b : a)); return 'YES'; }, prompt: () => ({ getSelectedButton: () => 'OK', getResponseText: () => (op.respuesta || '') }), Button: { YES: 'YES', OK: 'OK' }, ButtonSet: {} }; }, newDataValidation: chain, BorderStyle: {} },
+  return { G: { SpreadsheetApp: { getActiveSpreadsheet: () => activo, openById: id => archivos[id], getActive: () => activo, getUi: () => { if (op.sinUi) throw new Error('sin UI'); return { alert: (a, b) => { alertas.push(String(b && typeof b === 'string' ? a + ' | ' + b : a)); return 'YES'; }, prompt: () => ({ getSelectedButton: () => 'OK', getResponseText: () => (op.respuesta || '') }), Button: { YES: 'YES', OK: 'OK' }, ButtonSet: {} }; }, newDataValidation: chain, newConditionalFormatRule: () => { const regla = {}; const o = { whenFormulaSatisfied: f => { regla.f = f; return o; }, setBackground: b => { regla.bg = b; return o; }, setFontColor: c => { regla.fc = c; return o; }, setRanges: r => { regla.rangos = r.map(x => x.getA1Notation()); return o; }, build: () => regla }; return o; }, BorderStyle: {} },
     LockService: { getDocumentLock: () => ({ tryLock: () => true, releaseLock() {} }) }, ScriptApp_: {}, Session: { getActiveUser: () => ({ getEmail: () => 'x@polyuprotec.com' }), getEffectiveUser: () => ({ getEmail: () => 'x@polyuprotec.com' }), getScriptTimeZone: () => 'America/Bogota' },
     Utilities: { formatDate: (d, tz, f) => { const p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + (/HH/.test(f || '') ? ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) : ''); }, sleep() {} }, Logger: { log: m => logs.push(String(m)) }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }), getUserProperties: () => ({ getProperty: () => null, setProperty() {}, deleteProperty() {} }), getDocumentProperties: () => ({ getProperty: k => (k in docProps ? docProps[k] : null), setProperty: (k, v) => { docProps[k] = v; } }) },
     CacheService: { getDocumentCache: () => ({ get: () => null, put() {}, remove() {} }) }, HtmlService: {}, ScriptApp: {}, UrlFetchApp: {} }, alertas, logs, docProps };

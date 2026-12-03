@@ -1,4 +1,8 @@
-// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.8 (fusionada)
+// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.9 (fusionada)
+//
+// v4.9 — TRAZABILIDAD Producción → Galvanizado → Logística (archivo Trazabilidad.gs): al sincronizar
+//  (cada hora y con 🔄) calcula por subestructura la fecha de inicio y de fin PREVISTAS (planeación diaria)
+//  y los kg ENTREGADOS EN NEGRO, y los deja en Galvanizado y Logística. No cambia la sincronización de kg.
 //
 // v4.8 — PRIORIDAD INDEPENDIENTE POR HOJA MENSUAL: ⭐ Marcar / quitar prioridad cambia, pinta y ordena
 //  solo la hoja del mes abierta (clave "HOJA|O.P"). Las prioridades anteriores se copian una vez a cada
@@ -1040,11 +1044,15 @@ function leerDiario_(ss) {
       if (!t) continue;
       const tok = t[1], mm = tok.match(/^(.+)_(\d+)$/);
       const key = mm ? mm[1] + '|' + Number(mm[2]) : tok + '|*';
-      const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null });
+      const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null, planDias: {} });   // v4.9: planDias
       for (let d = 0; d < lay.dias; d++) {
         const real = Number(v[i][d0 + d]) || 0;
         const plan = (i + 1 < v.length) ? (Number(v[i + 1][d0 + d]) || 0) : 0;
         a.plan += plan;
+        if (plan > 0) {                                  // v4.9: planeado por día (trazabilidad)
+          const kd = lay.anio + '-' + ('0' + (lay.mes + 1)).slice(-2) + '-' + ('0' + (d + 1)).slice(-2);
+          a.planDias[kd] = (a.planDias[kd] || 0) + plan;
+        }
         if (real > 0) {
           a.real += real;
           const f = new Date(lay.anio, lay.mes, d + 1);
@@ -1095,6 +1103,7 @@ function sincronizarDiarioACronograma() {
     let actualizadas = 0, terminadas = 0;
     let actualizadasEnt = 0, terminadasEnt = 0;      // v4.4: tarea "Entrega en negro"
     const sinFila = [], sinFilaEnt = [];
+    const filasTraz = [], plantaTraz = trazPlanta_(plantaArchivo_());   // v4.9: trazabilidad Producción → Galvanizado → Logística
 
     Object.keys(crono.ops).forEach(function (op) {
       const o = crono.ops[op];
@@ -1117,6 +1126,15 @@ function sincronizarDiarioACronograma() {
           if (comp.entIni && (!entIni || comp.entIni < entIni)) entIni = comp.entIni;
           if (comp.entFin && (!entFin || comp.entFin > entFin)) entFin = comp.entFin;
         }
+        // v4.9: planeado por día de la subestructura (incluye su parte de los bloques de O.P completa)
+        const planDias = {};
+        if (a && a.planDias) Object.keys(a.planDias).forEach(function (k) { planDias[k] = (planDias[k] || 0) + a.planDias[k]; });
+        if (comp && comp.planDias) {
+          const parteP = kgTot > 0 ? s.kg / kgTot : 1 / o.subs.length;
+          Object.keys(comp.planDias).forEach(function (k) { planDias[k] = (planDias[k] || 0) + comp.planDias[k] * parteP; });
+        }
+        filasTraz.push({ op: op, n: s.n, sub: s.nombre, planta: plantaTraz || trazPlanta_(s.sede), peso: s.kg, planDias: planDias,
+                         ent: ent, entIni: entIni, entFin: entFin, real: real });
         if (ini && ini.getFullYear() < 2000) ini = null;   // v4.1: fecha < 2000 = vacía
         if (entIni && entIni.getFullYear() < 2000) entIni = null;   // v4.4
         // v4.4: la misma lógica de siempre, para "Kg Fabricados" y para "Entrega en negro"
@@ -1136,8 +1154,14 @@ function sincronizarDiarioACronograma() {
       (terminadasEnt ? ' (' + terminadasEnt + ' terminadas)' : '') +
       (sinFila.length ? '\n⚠ Sin tarea "' + CONFIG.TAREA_KG + '": ' + sinFila.join(', ') : '') +
       (sinFilaEnt.length ? '\n⚠ Tienen kg entregados pero no la tarea "' + CONFIG.TAREA_ENTREGA + '" (O.P sin migrar): ' + sinFilaEnt.join(', ') : '');
-    Logger.log(msg);
-    if (ui) ss.toast(msg, '✅ Producción', 8);
+    // v4.9: trazabilidad → Galvanizado y Logística (nunca detiene la sincronización)
+    let msgTraz = '';
+    if (plantaTraz) {
+      try { const t = trazDesdeProduccion_(plantaTraz, filasTraz); msgTraz = '\n🔗 Trazabilidad: ' + t.filas + ' subestructuras enviadas · ' + t.log; }
+      catch (e) { msgTraz = '\n⚠ Trazabilidad: ' + e.message; }
+    } else msgTraz = '\n⚠ Trazabilidad: configura la planta de este archivo (🏭 Planta de este archivo…).';
+    Logger.log(msg + msgTraz);
+    if (ui) ss.toast(msg + msgTraz, '✅ Producción', 8);
   } finally {
     lock.releaseLock();
   }
