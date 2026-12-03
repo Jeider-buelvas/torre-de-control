@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.1 · 03-12-2026)
+//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.2 · 03-12-2026)
 //  Mismo archivo en 4 proyectos: Producción V2 Bogotá, Producción V2 Barranquilla,
 //  Galvanizado y Logística. No cambia nada de lo que ya existe en esos archivos.
 //
@@ -20,7 +20,7 @@
 //  Siempre se ESCRIBEN valores (no se suman): repetir la sincronización da el mismo resultado.
 // ════════════════════════════════════════════════════════════════════════════
 var TRAZ = {
-  VERSION: '1.1',
+  VERSION: '1.2',
   IDS: {
     PROD_BOGOTA:       '1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',
     PROD_BARRANQUILLA: '1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',
@@ -53,6 +53,8 @@ var TRAZ = {
     ['%_ENTREGA_GALVANIZADO', 'S']
   ],
   TOL: 0.0005,
+  TOL_KG: 1,                              // v1.2: el planeado se da por completo si le falta 1 kg o menos (redondeos)
+  MARCA_FORMATO: 'TRAZ formato v1.2',     // nota en la etiqueta «TRAZABILIDAD ▸»: formato ya aplicado
   PROTECCION: 'TRAZABILIDAD: lo llena la sincronización',
   COLOR_SYNC: '#dbe9f6', COLOR_MANUAL: '#fff2cc', COLOR_FX: '#e8f0e4',
   // Encabezados oscuros para que se lea la letra blanca (v1.1)
@@ -157,7 +159,7 @@ function trazResumirProduccion_(filas, ahora) {
       var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
       if (!ini) ini = d;
       total += f.planDias[k];
-      if (!fin && f.peso > 0 && total >= f.peso * (1 - TRAZ.TOL)) fin = d;
+      if (!fin && f.peso > 0 && total >= f.peso - Math.max(TRAZ.TOL_KG, f.peso * TRAZ.TOL)) fin = d;
     });
     return [f.op, f.n, f.sub, f.planta, f.peso, Math.round(total * 100) / 100, ini || '', fin || (ini ? 'Pendiente' : ''),
             Math.round((f.ent || 0) * 100) / 100, trazFecha_(f.entIni) || '', trazFecha_(f.entFin) || '',
@@ -289,7 +291,54 @@ function trazCombinar_(sh, def, cols) {
 /** Formato de cada sincronización: encabezados y celdas combinadas. No detiene la sincronización si falla. */
 function trazFormato_(sh, def, cols) {
   try { trazEstiloEncabezados_(sh, def, cols); } catch (e) {}
-  try { return trazCombinar_(sh, def, cols); } catch (e) { return -1; }
+  var n = -1;
+  try { n = trazCombinar_(sh, def, cols); } catch (e) {}
+  try { trazFormatoDatos_(sh, def, cols, n !== 0); } catch (e) {}
+  return n;
+}
+
+/** Formato esperado de cada columna de trazabilidad. */
+function trazFormatoCol_(nombre) {
+  return /^FECHA_/.test(nombre) ? 'dd/mm/yyyy' : /^KG_/.test(nombre) ? '#,##0 "kg"' : /^%_/.test(nombre) ? '0%' : null;
+}
+
+/**
+ * v1.2 · Formato de números (fechas, kg como la columna F, %), fondo amarillo de lo que digita Galvanizado y
+ * bordes por bloque (exterior grueso, interior delgado, como el resto del Cronograma).
+ * Se aplica si cambiaron las combinadas, si el formato de alguna columna no es el esperado o si aún no tiene la marca.
+ */
+function trazFormatoDatos_(sh, def, cols, forzar) {
+  var last = sh.getLastRow(); if (last < TRAZ.FILA_INI) return false;
+  var c0 = cols[def[0][0]], n = def.length, nF = last - TRAZ.FILA_INI + 1, etiqueta = sh.getRange(TRAZ.FILA_ENC - 1, c0);
+  var actual = sh.getRange(TRAZ.FILA_INI, c0, 1, n).getNumberFormats()[0];
+  var malo = def.some(function(d, j) { var f = trazFormatoCol_(d[0]); return f && actual[j] !== f; });
+  if (!forzar && !malo && etiqueta.getNote() === TRAZ.MARCA_FORMATO) return false;
+  def.forEach(function(d, j) {
+    var rg = sh.getRange(TRAZ.FILA_INI, c0 + j, nF, 1), f = trazFormatoCol_(d[0]);
+    if (f) rg.setNumberFormat(f);
+    if (d[1] === 'G') rg.setBackground(TRAZ.COLOR_MANUAL);
+    rg.setHorizontalAlignment('center').setVerticalAlignment('middle');
+  });
+  var negro = '#000000', B = SpreadsheetApp.BorderStyle;
+  sh.getRange(TRAZ.FILA_ENC, c0, 1, n).setBorder(true, true, true, true, true, null, negro, B.SOLID);
+  var enc = trazEncabezados_(sh), cPeso = enc['PESO_KG_SUBESTRUCTURA'] || 12;
+  var bloques = sh.getRange(TRAZ.FILA_INI, cPeso, nF, 1).getMergedRanges().filter(function(r) { return r.getRow() >= TRAZ.FILA_INI; })
+    .map(function(r) { return trazColLetra_(c0) + r.getRow() + ':' + trazColLetra_(c0 + n - 1) + (r.getRow() + r.getNumRows() - 1); });
+  if (bloques.length) {
+    var lista = sh.getRangeList(bloques);
+    lista.setBorder(null, null, null, null, true, true, negro, B.SOLID);
+    lista.setBorder(true, true, true, true, null, null, negro, B.SOLID_MEDIUM);
+  }
+  etiqueta.setNote(TRAZ.MARCA_FORMATO);
+  return true;
+}
+
+/** Nota que explica «Pendiente»: cuánto lleva planeado Producción frente al peso. */
+function trazNotaPendiente_(r) {
+  if (!r || r.fin !== 'Pendiente') return '';
+  var pct = r.peso > 0 ? Math.round(r.plan / r.peso * 100) : 0, mil = function(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  return 'Pendiente: Producción ha planeado ' + mil(r.plan) + ' de ' + mil(r.peso) +
+    ' kg (' + pct + ' %) en sus hojas mensuales. La fecha fin prevista aparece cuando la planeación diaria completa el peso de la subestructura.';
 }
 
 /** Semáforo: 🔴 0 % · 🟡 entre 0 y 100 % · 🟢 100 % o más (el valor real se conserva). */
@@ -317,14 +366,14 @@ function trazLlenarGalvanizado_(shG, resumen) {
   var res = { actualizadas: 0, sinProduccion: [], difPeso: [], exceso: [] };
   if (nF < 1) return res;
   var vacio = function() { var a = []; for (var k = 0; k < nF; k++) a.push(['']); return a; };
-  var ini = vacio(), fin = vacio(), negro = vacio(), fxR = vacio(), fxE = vacio(), notas = vacio();
+  var ini = vacio(), fin = vacio(), negro = vacio(), fxR = vacio(), fxE = vacio(), notas = vacio(), notasFin = vacio();
   var L = trazColLetra_(cPeso), R = trazColLetra_(cols['KG_RECIBIDOS_EN_NEGRO']), E = trazColLetra_(cols['KG_ENTREGADOS_A_LOGISTICA']);
   subs.forEach(function(s) {
     var i = s.fila - TRAZ.FILA_INI, f = s.fila, r = trazBuscar_(idx.mapa, idx.porOp, s.op, s.sub, s.planta);
     fxR[i][0] = trazFx_(shG, '=IF($' + L + f + '="","",IFERROR(N(' + R + f + ')/$' + L + f + ',""))');
     fxE[i][0] = trazFx_(shG, '=IF($' + L + f + '="","",IFERROR(N(' + E + f + ')/$' + L + f + ',""))');
     if (!r) { res.sinProduccion.push(s.op + ' · ' + s.sub + ' (' + (s.planta || 'sin planta') + ')'); return; }
-    ini[i][0] = r.ini || ''; fin[i][0] = r.fin || ''; negro[i][0] = r.negro;
+    ini[i][0] = r.ini || ''; fin[i][0] = r.fin || ''; negro[i][0] = r.negro; notasFin[i][0] = trazNotaPendiente_(r);
     res.actualizadas++;
     if (r.peso > 0 && s.peso > 0 && Math.abs(r.peso - s.peso) > 1) res.difPeso.push(s.op + ' · ' + s.sub + ': Producción ' + Math.round(r.peso) + ' kg / Galvanizado ' + Math.round(s.peso) + ' kg');
     if (s.peso > 0 && r.negro > s.peso * (1 + TRAZ.TOL)) {
@@ -334,7 +383,7 @@ function trazLlenarGalvanizado_(shG, resumen) {
   });
   var put = function(nombre, datos, fx) { var rg = shG.getRange(TRAZ.FILA_INI, cols[nombre], nF, 1); if (fx) rg.setFormulas(datos); else rg.setValues(datos); return rg; };
   put('FECHA_INICIO_PRODUCCION_PREVISTA', ini);
-  put('FECHA_FIN_PRODUCCION_PREVISTA', fin);
+  put('FECHA_FIN_PRODUCCION_PREVISTA', fin).setNotes(notasFin);
   put('KG_RECIBIDOS_EN_NEGRO', negro);
   put('%_RECEPCION_EN_NEGRO', fxR, true).setNotes(notas);
   put('%_ENTREGA_A_LOGISTICA', fxE, true);
@@ -372,19 +421,21 @@ function trazLlenarLogistica_(shL, resumen, galv) {
   var res = { actualizadas: 0, sinProduccion: [], sinGalvanizado: [] };
   if (last < TRAZ.FILA_INI) return res;
   var iP = trazIndexar_(resumen), iG = trazIndexar_(galv || []), nF = last - TRAZ.FILA_INI + 1;
-  var out = [];
-  for (var k = 0; k < nF; k++) out.push(['', '', '', '', '', '']);
+  var out = [], notasFin = [];
+  for (var k = 0; k < nF; k++) { out.push(['', '', '', '', '', '']); notasFin.push(['']); }
   subs.forEach(function(s) {
     var i = s.fila - TRAZ.FILA_INI, p = trazBuscar_(iP.mapa, iP.porOp, s.op, s.sub, s.planta), g = trazBuscar_(iG.mapa, iG.porOp, s.op, s.sub, s.planta);
     var kg = g ? (g.kgEnt === '' ? 0 : g.kgEnt) : '';
     var base = g && g.peso > 0 ? g.peso : s.peso;
     out[i] = [p ? (p.ini || '') : '', p ? (p.fin || '') : '', g ? g.iniEnt : '', g ? g.finEnt : '', kg,
               (g && base > 0) ? kg / base : ''];
+    notasFin[i][0] = trazNotaPendiente_(p);
     if (p || g) res.actualizadas++;
     if (!p) res.sinProduccion.push(s.op + ' · ' + s.sub);
     if (!g) res.sinGalvanizado.push(s.op + ' · ' + s.sub);
   });
   TRAZ.LOG.forEach(function(d, j) { shL.getRange(TRAZ.FILA_INI, cols[d[0]], nF, 1).setValues(out.map(function(r) { return [r[j]]; })); });
+  shL.getRange(TRAZ.FILA_INI, cols['FECHA_FIN_PRODUCCION_PREVISTA'], nF, 1).setNotes(notasFin);
   return res;
 }
 

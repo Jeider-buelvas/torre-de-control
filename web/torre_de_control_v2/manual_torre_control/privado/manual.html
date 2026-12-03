@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.9 (archivos Bogotá y Barranquilla) · Trazabilidad v1.1 · App web 30/11/2026</td>
+<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.9 (archivos Bogotá y Barranquilla) · Trazabilidad v1.2 · App web 30/11/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -175,6 +175,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>03/12/2026</td>
+<td>v3.3</td>
+<td>Trazabilidad v1.2: bordes por bloque, kg en formato kg, nota que explica «Pendiente» y 1 kg de tolerancia por redondeo (6.6)</td>
+</tr>
 <tr>
 <td>03/12/2026</td>
 <td>v3.3</td>
@@ -1019,7 +1024,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <p>La hace un correo incluido en AUTORIZADOS_FECHAS, editando la celda en el cronograma del área. El cambio se conserva y queda en el Historial como "Cambio autorizado".</p>
 <h3 id="66-trazabilidad">6.6 🔗 Trazabilidad Producción → Galvanizado → Logística</h3>
 <p>Cada <strong>O.P. + subestructura + planta</strong> lleva sus propias fechas y kilos a lo largo de la cadena. Así Galvanizado sabe cuándo recibirá material y Logística cuándo lo tendrá listo, sin pedir la información a mano.</p>
-<p>Las columnas de trazabilidad se combinan igual que <code>PESO_KG_SUBESTRUCTURA</code>: un bloque por subestructura, o por O.P. cuando es un solo bloque. Fechas, kilos y semáforos van en la celda combinada. Los encabezados son oscuros con letra blanca: azul lo automático, verde los semáforos y naranja lo que digita Galvanizado. Si se agrega una subestructura nueva, la siguiente sincronización la combina; si alguien digitó en la segunda fila, el valor sube a la primera.</p>
+<p>Las columnas de trazabilidad se combinan igual que <code>PESO_KG_SUBESTRUCTURA</code>: un bloque por subestructura, o por O.P. cuando es un solo bloque. Fechas, kilos y semáforos van en la celda combinada. Cada bloque lleva borde exterior grueso e interior delgado, como el resto del Cronograma, y los kg van en formato «kg» igual que la columna F. Los encabezados son oscuros con letra blanca: azul lo automático, verde los semáforos y naranja lo que digita Galvanizado. Si se agrega una subestructura nueva, la siguiente sincronización la combina; si alguien digitó en la segunda fila, el valor sube a la primera.</p>
 <table>
 <thead>
 <tr>
@@ -1037,7 +1042,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Galvanizado</td>
 <td>FECHA_FIN_PRODUCCION_PREVISTA</td>
-<td>Automática: día en que el planeado acumulado alcanza el peso de la subestructura; «Pendiente» si todavía no lo alcanza</td>
+<td>Automática: día en que el planeado acumulado alcanza el peso de la subestructura (se acepta 1 kg de diferencia por redondeo). «Pendiente» significa que Producción ya empezó a planear la subestructura, pero lo planeado en sus hojas mensuales todavía no suma el peso; la celda tiene una nota con los kg planeados frente al peso (por ejemplo, 1.764 de 5.456 kg). Si Producción no ha planeado nada, inicio y fin quedan vacíos</td>
 </tr>
 <tr>
 <td>Galvanizado</td>
@@ -1606,7 +1611,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Trazabilidad (mismo archivo en Producción Bogotá y Barranquilla, Galvanizado y Logística)</td>
 <td>TRAZABILIDAD</td>
-<td>v1.1</td>
+<td>v1.2</td>
 </tr>
 <tr>
 <td>App web</td>
@@ -2090,7 +2095,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tbody>
 <tr>
 <td>A</td>
-<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.9, TRAZABILIDAD v1.1</td>
+<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.9, TRAZABILIDAD v1.2</td>
 </tr>
 <tr>
 <td>B</td>

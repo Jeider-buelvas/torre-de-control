@@ -122,3 +122,28 @@ boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');
 ok(comb(sg,38,8).filter(x=>x.startsWith('14+2@')).length===8&&sg.getRange(14,44).getValue()===300&&sg.getRange(15,44).getValue()==='','Subestructura nueva: se combina y los 300 kg digitados en la 2.ª fila suben a la primera (no se pierden)');
 const FG=global.FONDOS['Cronograma'],LG=global.LETRAS['Cronograma'];
 ok(FG['5,38']==='#1f4e79'&&FG['5,41']==='#38761d'&&FG['5,42']==='#b45f06'&&LG['5,38']==='#ffffff','Encabezados con fondo oscuro (azul automático, verde semáforo, naranja lo que digita Galvanizado) y letra blanca');
+
+console.log('— 6. Bordes, formato de números y «Pendiente» (v1.2)');
+// Algo deja las filas de datos con el formato de la columna de al lado (0.0 %), como pasó en el archivo real
+for(let r=6;r<=15;r++)for(let c=38;c<=45;c++)global.FORMATOS_CELDA['Cronograma!'+r+','+c]='0.0%';
+global.BORDES=[];boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');
+const fmt=c=>global.FORMATOS_CELDA['Cronograma!8,'+c];
+ok(fmt(38)==='dd/mm/yyyy'&&fmt(39)==='dd/mm/yyyy'&&fmt(40)==='#,##0 "kg"'&&fmt(41)==='0%'&&fmt(44)==='#,##0 "kg"','Se repara el formato: fechas dd/mm/aaaa, KG_RECIBIDOS_EN_NEGRO y KG_ENTREGADOS en kg (como la columna F), % en %');
+const bG=global.BORDES.filter(b=>b.hoja==='Cronograma');
+ok(['AL6:AS7','AL8:AS9','AL10:AS11','AL12:AS13','AL14:AS15'].every(a=>bG.some(b=>b.a1===a&&b.estilo==='SOLID_MEDIUM'))&&bG.some(b=>b.a1==='AL5:AS5'),'Bordes: cada bloque con borde exterior grueso e interior delgado, y los encabezados con borde');
+global.BORDES=[];boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');
+ok(global.BORDES.length===0,'Si el formato ya está bien, no se vuelve a aplicar (no hace lento el botón)');
+// «Pendiente»: Bogotá con solo 2.000 de 4.000 kg planeados
+const G2=area(IDS.G,'Galv 2',['Recepción Material','Galvanizado'],SUBS),L2=area(IDS.L,'Log 2',['Recepción de material','Embalaje','Cargue'],SUBS);
+const BOG2=produccion('BOGOTÁ',planBOG,entBOG);const t2={[IDS.BOG]:BOG2,[IDS.G]:G2,[IDS.L]:L2};
+{const env=entorno(t2,BOG2,{docProps:{PLANTA:'BOGOTÁ'}});env.G.LockService=lock;env.G.SpreadsheetApp.flush=()=>{};cargar(P49,env,['sincronizarDiarioACronograma'],TRAZ_SRC).sincronizarDiarioACronograma();}
+boton(G2,t2,GB,'sincronizarFechasProduccion');
+const nota=global.NOTAS['Cronograma!10,39']||'';   // (el simulador guarda las notas por nombre de hoja: se lee antes de llenar Logística)
+boton(L2,t2,LB,'sincronizarFechasGalvanizado');
+ok(hoja(G2,'Cronograma').getRange(10,39).getValue()==='Pendiente'&&/ha planeado 2\.000 de 4\.000 kg \(50 %\)/.test(nota),'«Pendiente» trae una nota que explica por qué: «'+nota+'»');
+ok(hoja(L2,'Cronograma').getRange(12,39).getValue()==='Pendiente'&&/2\.000 de 4\.000/.test(global.NOTAS['Cronograma!12,39']||''),'Logística ve la misma nota');
+// Tolerancia de redondeo: 309 kg planeados de 309,24 kg ya cuentan como completos
+{const env=entorno({},null,{});const F=cargar(GB,env,['trazResumirProduccion_'],TRAZ_SRC);
+ const r1=F.trazResumirProduccion_([{op:'4140',n:1,sub:'x',planta:'BARRANQUILLA',peso:309.24,planDias:{'2026-11-25':309}}],new Date())[0];
+ const r2=F.trazResumirProduccion_([{op:'4137',n:1,sub:'x',planta:'BOGOTA',peso:165.51,planDias:{'2026-12-03':100}}],new Date())[0];
+ ok(fd(r1[7])==='25/11'&&r2[7]==='Pendiente','4140: 309 de 309,24 kg (diferencia de redondeo) ya da fecha fin 25/11; 4137: 100 de 165,51 kg sigue «Pendiente»');}
