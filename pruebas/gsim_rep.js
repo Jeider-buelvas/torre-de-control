@@ -98,6 +98,8 @@ class Sheet {
     const N = global.NOTAS || {}, pre = this.name + '!', mov = {}; for (const k of Object.keys(N)) if (k.startsWith(pre)) { const [r, c] = k.slice(pre.length).split(',').map(Number); mov[pre + r + ',' + (c > c0 ? c + n : c)] = N[k]; delete N[k]; } Object.assign(N, mov);
     for (const x of this.cells.values()) if (x.f) x.f = x.f.replace(/(^|[^A-Za-z_!'])(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (m, a, d1, col, d2, row) => { const cn = colNum(col); return a + d1 + (cn > c0 ? colLet(cn + n) : col) + d2 + row; });
     this.merges.forEach(m => { if (m.c > c0) m.c += n; else if (m.c + m.nc - 1 > c0) m.nc += n; });
+    const mueve = t => t.replace(/(^|[^A-Za-z_!'])(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (m, a, d1, col, d2, row) => { const cn = colNum(col); return a + d1 + (cn > c0 ? colLet(cn + n) : col) + d2 + row; });
+    (this.cf || []).forEach(x => { if (x.f) x.f = mueve(x.f); if (x.rangos) x.rangos = x.rangos.map(mueve); });   // como Sheets: las reglas de color se corren con la columna
     this.columnasInsertadas.push([c0, n]); return this._px; }
   getConditionalFormatRules() { return this.cf.slice(); } setConditionalFormatRules(r) { this.cf = r.slice(); return this._px; }
 }

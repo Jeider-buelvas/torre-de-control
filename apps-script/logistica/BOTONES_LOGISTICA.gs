@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════
-//  PLANTILLA LOGÍSTICA — menú 🔗 Trazabilidad (v1.0 · 03-12-2026)
+//  PLANTILLA LOGÍSTICA — menú 🔗 Trazabilidad (v1.1 · 09-12-2026: kg emitidos y recepción en negro)
 //  Usa TRAZABILIDAD.gs (mismo archivo que en Producción y Galvanizado).
 // ════════════════════════════════════════════════════════════
 function onOpen() {
@@ -17,10 +17,17 @@ function sincronizarFechasGalvanizado() {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(TRAZ.HOJA);
     if (!sh) { ui.alert('No existe la hoja "' + TRAZ.HOJA + '".'); return; }
-    if (!trazColumnas_(sh, TRAZ.LOG)) {
+    var faltan = trazColumnasFaltantes_(sh, TRAZ.LOG);   // v1.1
+    if (faltan.length && faltan.length < TRAZ.LOG.length) {
+      if (ui.alert('🔗 Completar trazabilidad (una sola vez)',
+        'Se agregará' + (faltan.length > 1 ? 'n ' : ' ') + faltan.length + ' columna' + (faltan.length > 1 ? 's' : '') + ' nueva' + (faltan.length > 1 ? 's' : '') +
+        ' en el bloque de trazabilidad (el calendario se corre a la derecha):\n\n• ' + faltan.join('\n• ') +
+        '\n\nLas columnas que ya existen no cambian. Todas se llenan solas. ¿Continuar?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+      trazPrepararColumnas_(sh, TRAZ.LOG);
+    } else if (faltan.length) {
       if (ui.alert('🔗 Preparar trazabilidad (una sola vez)',
-        'Se agregarán 6 columnas después de ' + TRAZ.ANCLA + ' (el calendario se corre a la derecha):\n\n' +
-        '• Fecha inicio y fin de Producción (previstas).\n• Fecha inicio y fin de entrega de Galvanizado.\n• Kg entregados por Galvanizado y % con semáforo.\n\n' +
+        'Se agregarán ' + TRAZ.LOG.length + ' columnas después de ' + TRAZ.ANCLA + ' (el calendario se corre a la derecha):\n\n' +
+        '• Fecha inicio y fin de Producción (previstas), kg emitidos a fabricación, kg recibidos en negro y % de recepción (el mismo de Galvanizado).\n• Fecha inicio y fin de entrega de Galvanizado.\n• Kg entregados por Galvanizado y % con semáforo.\n\n' +
         'Todas se llenan solas. ¿Continuar?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
       trazPrepararColumnas_(sh, TRAZ.LOG);
     }
@@ -41,7 +48,7 @@ function sincronizarFechasGalvanizado() {
 
 function ayudaTrazabilidadLogistica() {
   SpreadsheetApp.getUi().alert('🔗 Trazabilidad Producción → Galvanizado → Logística',
-    'Columnas automáticas (no se digitan):\n• Fecha inicio / fin de Producción PREVISTAS.\n• Fecha inicio / fin de entrega de Galvanizado (las registra Galvanizado).\n• Kg entregados por Galvanizado y % (🔴 0 % · 🟡 parcial · 🟢 completo).\n\n' +
+    'Columnas automáticas (no se digitan):\n• Fecha inicio / fin de Producción PREVISTAS.\n• Kg emitidos a fabricación (de Producción, sin duplicar entre meses).\n• Kg recibidos en negro y % de recepción: los mismos que ve Galvanizado, con el mismo semáforo.\n• Fecha inicio / fin de entrega de Galvanizado (las registra Galvanizado).\n• Kg entregados por Galvanizado y % (🔴 0 % · 🟡 parcial · 🟢 completo).\n\n' +
     'Se actualiza sola cada hora; el botón la actualiza al momento. Cada subestructura y cada planta tienen sus propios datos.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }

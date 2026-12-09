@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.9 (archivos Bogotá y Barranquilla) · Trazabilidad v1.2 · App web 30/11/2026</td>
+<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.10 (archivos Bogotá y Barranquilla) · Trazabilidad v1.3 · App web 30/11/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -175,6 +175,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>09/12/2026</td>
+<td>v3.3</td>
+<td>Trazabilidad v1.3 y Producción V2 v4.10: KG_EMITIDOS_A_FABRICACION en Galvanizado y Logística (sin duplicar entre meses); Logística ve además los kg recibidos en negro y el % de recepción de Galvanizado. Las columnas nuevas se agregan con el botón de cada área (6.6)</td>
+</tr>
 <tr>
 <td>03/12/2026</td>
 <td>v3.3</td>
@@ -342,7 +347,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>PLANTILLA_LOOKER_PRODUCCION_V2 (Barranquilla) y PLANTILLA_LOOKER_PRODUCCION_V2_BOGOTA</td>
 <td>Google Sheets + Apps Script</td>
-<td>v4.9</td>
+<td>v4.10</td>
 <td>Un archivo por planta: cronograma de Producción y hojas mensuales con kg fabricados y kg entregados en negro por día; sincroniza las dos tareas al cronograma</td>
 </tr>
 <tr>
@@ -1045,6 +1050,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <td>Automática: día en que el planeado acumulado alcanza el peso de la subestructura (se acepta 1 kg de diferencia por redondeo). «Pendiente» significa que Producción ya empezó a planear la subestructura, pero lo planeado en sus hojas mensuales todavía no suma el peso; la celda tiene una nota con los kg planeados frente al peso (por ejemplo, 1.764 de 5.456 kg). Si Producción no ha planeado nada, inicio y fin quedan vacíos</td>
 </tr>
 <tr>
+<td>Galvanizado y Logística</td>
+<td>KG_EMITIDOS_A_FABRICACION</td>
+<td>Automática: columna H «KG EMITIDOS A FABRICACION» de las hojas mensuales de Producción, por O.P., subestructura y planta. Es informativa: no cambia el % de recepción ni marca nada como terminado. Si la O.P. está en varios meses no se suman los meses: cada mes trae lo que quedó emitido sin fabricar del mes anterior más lo emitido nuevo, así que se toma el primer mes y luego solo lo emitido nuevo (H del mes menos lo que quedó pendiente del mes anterior). Ejemplo: 4119 con 33.314 kg en noviembre (4.932 fabricados) y 28.382 en diciembre muestra 33.314, no 61.696</td>
+</tr>
+<tr>
 <td>Galvanizado</td>
 <td>KG_RECIBIDOS_EN_NEGRO</td>
 <td>Automática: suma de la fila ENTREGA MATERIAL EN NEGRO de Producción (no se mezcla con TOTAL REAL INF. PRODUCCION)</td>
@@ -1071,7 +1081,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Logística</td>
-<td>Fechas de Producción (inicio y fin previstas), fechas de entrega de Galvanizado, KG_ENTREGADOS_POR_GALVANIZADO y %_ENTREGA_GALVANIZADO</td>
+<td>Las mismas 5 columnas de Producción que Galvanizado (fecha inicio y fin previstas, KG_EMITIDOS_A_FABRICACION, KG_RECIBIDOS_EN_NEGRO y %_RECEPCION_EN_NEGRO con el mismo valor y semáforo de Galvanizado), fechas de entrega de Galvanizado, KG_ENTREGADOS_POR_GALVANIZADO y %_ENTREGA_GALVANIZADO</td>
 <td>Automáticas, con semáforo</td>
 </tr>
 </tbody>
@@ -1606,12 +1616,12 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Producción V2 (mismo código en Bogotá y Barranquilla)</td>
 <td>PRODUCCION_V2</td>
-<td>v4.9</td>
+<td>v4.10</td>
 </tr>
 <tr>
 <td>Trazabilidad (mismo archivo en Producción Bogotá y Barranquilla, Galvanizado y Logística)</td>
 <td>TRAZABILIDAD</td>
-<td>v1.2</td>
+<td>v1.3</td>
 </tr>
 <tr>
 <td>App web</td>
@@ -2095,7 +2105,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tbody>
 <tr>
 <td>A</td>
-<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.9, TRAZABILIDAD v1.2</td>
+<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.10, TRAZABILIDAD v1.3</td>
 </tr>
 <tr>
 <td>B</td>

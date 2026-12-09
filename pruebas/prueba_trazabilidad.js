@@ -2,7 +2,8 @@ process.env.TZ='America/Bogota';
 const {Spreadsheet,entorno,cargar}=require('./gsim_rep.js');const fs=require('fs');
 const ok=(c,m)=>{console.log((c?'  ✔ ':'  ✘ FALLA ')+m); if(!c) process.exitCode=1;};
 const AS='/home/claude/torre-de-control/apps-script/';
-const TRAZ_SRC=fs.readFileSync(AS+'trazabilidad/TRAZABILIDAD.gs','utf8');
+// Prueba de la v1.2 (03-12-2026): usa las copias de esa versión. La v1.3 se prueba en prueba_trazabilidad_v13.js
+const TRAZ_SRC=fs.readFileSync('/home/claude/respaldos/TRAZABILIDAD_v1.2.gs','utf8');
 const IDS={BOG:'1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',BAQ:'1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',G:'1Pem1XZmjV7tBFf1T-sKTV0EynxZSUSRPly2F52ZXrzQ',L:'1u4G64iP2NC79BvMoDmGbXuy4RV5TlW00gQ4_HAvodhE'};
 const D=(d,m=11,y=2026)=>new Date(y,m-1,d);const fd=v=>v instanceof Date?('0'+v.getDate()).slice(-2)+'/'+('0'+(v.getMonth()+1)).slice(-2):String(v);
 // ── Producción: plantilla real + O.P. 4103_2 con 4.000 kg
@@ -34,7 +35,7 @@ const lock={getDocumentLock:()=>({tryLock:()=>true,releaseLock(){}}),getScriptLo
 function correrProduccion(ss,planta,ruta){const env=entorno(todos,ss,{docProps:{PLANTA:planta}});env.G.LockService=lock;env.G.SpreadsheetApp.flush=()=>{};
   const F=cargar(ruta,env,['sincronizarDiarioACronograma'],ruta.includes('v4_8')?'':TRAZ_SRC);F.sincronizarDiarioACronograma();return env;}
 function boton(ss,archivos,ruta,fn){const env=entorno(archivos,ss,{});env.G.LockService=lock;const F=cargar(ruta,env,[fn],TRAZ_SRC);F[fn]();return env;}
-const P49=AS+'produccion-v2/PRODUCCION_V2.gs';
+const P49='/home/claude/respaldos/traz_v12_prod_baq/Código.js';
 const cel=(ss,h,r,c)=>{const x=ss.getSheetByName(h).getRange(r,c).getValue();return x;};
 const hoja=(ss,n)=>ss.getSheetByName(n);
 const filaTraz=(ss,h,op,n)=>{const sh=hoja(ss,h);for(let r=2;r<=sh.getLastRow();r++)if(String(sh.getRange(r,1).getValue())===op&&sh.getRange(r,2).getValue()===n)return sh.getRange(r,1,1,13).getValues()[0];return null;};
@@ -58,7 +59,7 @@ const tb=filaTraz(G,'TRAZ_PRODUCCION_BOGOTA','4103',2);
 ok(tb&&fd(tb[6])==='02/11'&&tb[7]==='Pendiente'&&tb[8]===600,'Bogotá, misma O.P. y subestructura: inicio 02/11, fin «Pendiente» (2.000 de 4.000 planeados), 600 kg en negro — separado de Barranquilla');
 
 console.log('— 2. Galvanizado: «🔄 Sincronizar fechas de Producción» (usuario sin acceso a los archivos de Producción)');
-const GB=AS+'galvanizado/BOTONES_GALVANIZADO.gs';
+const GB='/home/claude/respaldos/BOTONES_GALVANIZADO_v1.0.gs';
 let eg=boton(G,{[IDS.G]:G,[IDS.L]:L},GB,'sincronizarFechasProduccion');
 const sg=hoja(G,'Cronograma');const enc=c=>String(sg.getRange(5,c).getValue());
 ok(enc(37).startsWith('%_TAREAS_ACUMULADO_PLANEADO')&&enc(38)==='FECHA_INICIO_PRODUCCION_PREVISTA'&&enc(45)==='%_ENTREGA_A_LOGISTICA','Prepara una sola vez 8 columnas justo después de %_TAREAS_ACUMULADO_PLANEADO (AL…AS)');
@@ -85,7 +86,7 @@ ok(foto(sg)===antes&&sg.columnasInsertadas.length===1,'Presionar el botón 3 vec
 ok(sg.getRange(8,45).getFormula()==='=IF($L8="";"";IFERROR(N(AR8)/$L8;""))'&&sg.getRange(9,45).getFormula()==='','Semáforo de entrega a Logística = kg entregados a Logística ÷ peso (4.000/4.000 🟢 · 1.000/4.000 🟡 25 %)');
 
 console.log('— 3. Logística: «🔄 Sincronizar fechas de Galvanizado»');
-const LB=AS+'logistica/BOTONES_LOGISTICA.gs';
+const LB='/home/claude/respaldos/BOTONES_LOGISTICA_v1.0.gs';
 const nProtAntes=global.PROTECCIONES.length;let el=boton(L,{[IDS.L]:L,[IDS.G]:G},LB,'sincronizarFechasGalvanizado');const protL=global.PROTECCIONES.slice(nProtAntes);const sl=hoja(L,'Cronograma');
 const fl=r=>[38,39,40,41,42,43].map(c=>{const v=sl.getRange(r,c).getValue();return typeof v==='number'?Math.round(v*100)/100:fd(v);});
 ok(String(sl.getRange(5,38).getValue())==='FECHA_INICIO_PRODUCCION_PREVISTA'&&String(sl.getRange(5,43).getValue())==='%_ENTREGA_GALVANIZADO','Prepara 6 columnas después de %_TAREAS_ACUMULADO_PLANEADO');

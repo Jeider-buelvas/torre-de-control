@@ -1,5 +1,7 @@
-// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.9 (fusionada)
+// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.10 (fusionada)
 //
+// v4.10 — TRAZABILIDAD: KG EMITIDOS A FABRICACION (columna H de las hojas mensuales) por subestructura, sin duplicar
+//         entre meses: primer mes + solo lo emitido nuevo después (H del mes − lo que quedó emitido sin fabricar el mes anterior).
 // v4.9 — TRAZABILIDAD Producción → Galvanizado → Logística (archivo Trazabilidad.gs): al sincronizar
 //  (cada hora y con 🔄) calcula por subestructura la fecha de inicio y de fin PREVISTAS (planeación diaria)
 //  y los kg ENTREGADOS EN NEGRO, y los deja en Galvanizado y Logística. No cambia la sincronización de kg.
@@ -1044,7 +1046,10 @@ function leerDiario_(ss) {
       if (!t) continue;
       const tok = t[1], mm = tok.match(/^(.+)_(\d+)$/);
       const key = mm ? mm[1] + '|' + Number(mm[2]) : tok + '|*';
-      const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null, planDias: {} });   // v4.9: planDias
+      const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null, planDias: {}, emitMeses: {} });   // v4.9: planDias · v4.10: emitMeses
+      const mesK = lay.anio * 12 + lay.mes, em = a.emitMeses[mesK] || (a.emitMeses[mesK] = { h: 0, rep: 0, tiene: false });   // v4.10
+      const hEmit = v[i][COL.EMITIDOS - COL.PROYECTO];
+      if (hEmit !== '' && hEmit !== null && !isNaN(Number(hEmit))) { em.h += Number(hEmit); em.tiene = true; }
       for (let d = 0; d < lay.dias; d++) {
         const real = Number(v[i][d0 + d]) || 0;
         const plan = (i + 1 < v.length) ? (Number(v[i + 1][d0 + d]) || 0) : 0;
@@ -1055,6 +1060,7 @@ function leerDiario_(ss) {
         }
         if (real > 0) {
           a.real += real;
+          em.rep += real;                                // v4.10: reportado en el mes (para el arrastre de emitidos)
           const f = new Date(lay.anio, lay.mes, d + 1);
           if (!a.ini || f < a.ini) a.ini = f;
           if (!a.fin || f > a.fin) a.fin = f;
@@ -1076,7 +1082,26 @@ function leerDiario_(ss) {
       }
     }
   });
+  Object.keys(agg).forEach(function (k) { agg[k].emit = emitidoTotal_(agg[k].emitMeses); });   // v4.10
   return agg;
+}
+
+/**
+ * v4.10 · KG EMITIDOS A FABRICACION sin duplicar entre meses. Cada hoja mensual trae en H lo emitido pendiente
+ * (lo que quedó emitido sin fabricar el mes anterior + lo emitido nuevo). Total = primer mes + Σ (H del mes − arrastre),
+ * arrastre = H del mes anterior − lo reportado ese mes. Si H está vacía en un mes, ese mes no cambia el total.
+ * Devuelve null si ningún mes tiene H.
+ */
+function emitidoTotal_(meses) {
+  const ks = Object.keys(meses || {}).map(Number).sort(function (a, b) { return a - b; });
+  let total = null, arrastre = 0;
+  ks.forEach(function (k) {
+    const m = meses[k];
+    if (!m.tiene) { arrastre = Math.max(0, arrastre - m.rep); return; }
+    total = (total || 0) + m.h - arrastre;
+    arrastre = Math.max(0, m.h - m.rep);
+  });
+  return total === null ? null : Math.max(0, total);
 }
 
 /** Días hábiles lun–vie sin festivos entre dos fechas (igual que WORKDAY.INTL(...,1,...)). */
@@ -1133,8 +1158,11 @@ function sincronizarDiarioACronograma() {
           const parteP = kgTot > 0 ? s.kg / kgTot : 1 / o.subs.length;
           Object.keys(comp.planDias).forEach(function (k) { planDias[k] = (planDias[k] || 0) + comp.planDias[k] * parteP; });
         }
+        // v4.10: kg emitidos a fabricación de la subestructura (+ su parte de los bloques de O.P completa)
+        let emit = (a && a.emit !== null && a.emit !== undefined) ? a.emit : null;
+        if (comp && comp.emit !== null && comp.emit !== undefined) emit = (emit || 0) + comp.emit * (kgTot > 0 ? s.kg / kgTot : 1 / o.subs.length);
         filasTraz.push({ op: op, n: s.n, sub: s.nombre, planta: plantaTraz || trazPlanta_(s.sede), peso: s.kg, planDias: planDias,
-                         ent: ent, entIni: entIni, entFin: entFin, real: real });
+                         ent: ent, entIni: entIni, entFin: entFin, real: real, emit: emit });
         if (ini && ini.getFullYear() < 2000) ini = null;   // v4.1: fecha < 2000 = vacía
         if (entIni && entIni.getFullYear() < 2000) entIni = null;   // v4.4
         // v4.4: la misma lógica de siempre, para "Kg Fabricados" y para "Entrega en negro"
