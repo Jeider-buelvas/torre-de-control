@@ -2,7 +2,8 @@ process.env.TZ='America/Bogota';
 const {Spreadsheet,entorno,cargar}=require('./gsim_rep.js');const fs=require('fs');
 const ok=(c,m)=>{console.log((c?'  ✔ ':'  ✘ FALLA ')+m); if(!c) process.exitCode=1;};
 const AS='/home/claude/torre-de-control/apps-script/';
-const TRAZ_SRC=fs.readFileSync(AS+'trazabilidad/TRAZABILIDAD.gs','utf8');
+// Prueba de la v1.3.1: usa las copias de esa versión. La v1.4 (Fase 1) se prueba en prueba_fase1.js
+const TRAZ_SRC=fs.readFileSync('/home/claude/respaldos/TRAZABILIDAD_v1.3.1.gs','utf8');
 const R='/home/claude/respaldos/';const TRAZ_OLD=fs.readFileSync(R+'TRAZABILIDAD_v1.2.gs','utf8');const P_OLD=R+'traz_v12_prod_baq/Código.js',GB_OLD=R+'BOTONES_GALVANIZADO_v1.0.gs',LB_OLD=R+'BOTONES_LOGISTICA_v1.0.gs';
 const IDS={BOG:'1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',BAQ:'1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',G:'1Pem1XZmjV7tBFf1T-sKTV0EynxZSUSRPly2F52ZXrzQ',L:'1u4G64iP2NC79BvMoDmGbXuy4RV5TlW00gQ4_HAvodhE'};
 const D=(d,m=11,y=2026)=>new Date(y,m-1,d);const fd=v=>v instanceof Date?('0'+v.getDate()).slice(-2)+'/'+('0'+(v.getMonth()+1)).slice(-2):String(v);
@@ -34,14 +35,14 @@ const todos={[IDS.BOG]:BOG,[IDS.BAQ]:BAQ,[IDS.G]:G,[IDS.L]:L};
 const lock={getDocumentLock:()=>({tryLock:()=>true,releaseLock(){}}),getScriptLock:()=>({tryLock:()=>true,waitLock(){},releaseLock(){}})};
 function correrProduccion(ss,planta,ruta){const env=entorno(todos,ss,{docProps:{PLANTA:planta}});env.G.LockService=lock;env.G.SpreadsheetApp.flush=()=>{};
   const F=cargar(ruta,env,['sincronizarDiarioACronograma'],ruta===P_OLD?TRAZ_OLD:TRAZ_SRC);F.sincronizarDiarioACronograma();return env;}
-function boton(ss,archivos,ruta,fn){const env=entorno(archivos,ss,{});env.G.LockService=lock;const F=cargar(ruta,env,[fn],/respaldos/.test(ruta)?TRAZ_OLD:TRAZ_SRC);F[fn]();return env;}
+function boton(ss,archivos,ruta,fn){const env=entorno(archivos,ss,{});env.G.LockService=lock;const F=cargar(ruta,env,[fn],/_v1\.0\.gs$/.test(ruta)?TRAZ_OLD:TRAZ_SRC);F[fn]();return env;}
 const P49=AS+'produccion-v2/PRODUCCION_V2.gs';
 const cel=(ss,h,r,c)=>{const x=ss.getSheetByName(h).getRange(r,c).getValue();return x;};
 const hoja=(ss,n)=>ss.getSheetByName(n);
 const filaTraz=(ss,h,op,n)=>{const sh=hoja(ss,h);for(let r=2;r<=sh.getLastRow();r++)if(String(sh.getRange(r,1).getValue())===op&&sh.getRange(r,2).getValue()===n)return sh.getRange(r,1,1,14).getValues()[0];return null;};
 
 
-const GB=AS+'galvanizado/BOTONES_GALVANIZADO.gs',LB=AS+'logistica/BOTONES_LOGISTICA.gs';
+const GB='/home/claude/respaldos/BOTONES_GALVANIZADO_v1.1.gs',LB='/home/claude/respaldos/BOTONES_LOGISTICA_v1.1.gs';
 const sg=hoja(G,'Cronograma'),sl=hoja(L,'Cronograma');
 const enc=(sh,c)=>String(sh.getRange(5,c).getValue());
 const val=(sh,r,c)=>{const v=sh.getRange(r,c).getValue();return typeof v==='number'?Math.round(v*100)/100:fd(v);};

@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════
-//  PLANTILLA LOGÍSTICA — menú 🔗 Trazabilidad (v1.1 · 09-12-2026: kg emitidos y recepción en negro)
+//  PLANTILLA LOGÍSTICA — menú 🔗 Trazabilidad (v1.2 · 09-12-2026: Fase 1 — fechas sin desfase, fin = último día planeado, % contra kg emitidos)
 //  Usa TRAZABILIDAD.gs (mismo archivo que en Producción y Galvanizado).
 // ════════════════════════════════════════════════════════════
 function onOpen() {
@@ -48,7 +48,7 @@ function sincronizarFechasGalvanizado() {
 
 function ayudaTrazabilidadLogistica() {
   SpreadsheetApp.getUi().alert('🔗 Trazabilidad Producción → Galvanizado → Logística',
-    'Columnas automáticas (no se digitan):\n• Fecha inicio / fin de Producción PREVISTAS.\n• Kg emitidos a fabricación (de Producción, sin duplicar entre meses).\n• Kg recibidos en negro y % de recepción: los mismos que ve Galvanizado, con el mismo semáforo.\n• Fecha inicio / fin de entrega de Galvanizado (las registra Galvanizado).\n• Kg entregados por Galvanizado y % (🔴 0 % · 🟡 parcial · 🟢 completo).\n\n' +
+    'Columnas automáticas (no se digitan):\n• Fecha inicio / fin de Producción PREVISTAS: primer y último día con kilos planeados.\n• Kg emitidos a fabricación (lo emitido por Dibujo, sin duplicar entre meses): es la referencia de los %; si no hay, el peso de la subestructura.\n• Kg recibidos en negro y % de recepción: los mismos que ve Galvanizado, con el mismo semáforo.\n• Fecha inicio / fin de entrega de Galvanizado (las registra Galvanizado).\n• Kg entregados por Galvanizado y % (🔴 0 % · 🟡 parcial · 🟢 completo).\n\n' +
     'Se actualiza sola cada hora; el botón la actualiza al momento. Cada subestructura y cada planta tienen sus propios datos.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }

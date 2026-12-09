@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.10 (archivos Bogotá y Barranquilla) · Trazabilidad v1.3.1 · App web 30/11/2026</td>
+<td>Maestra v4.13 · Macro Comercial v14.15 · Producción V2 v4.10 (archivos Bogotá y Barranquilla) · Trazabilidad v1.4 · App web 30/11/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -175,6 +175,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>09/12/2026</td>
+<td>v3.3</td>
+<td>Trazabilidad v1.4 (Fase 1 de la reunión del 09/12): fechas de Producción sin desfase de un día (los archivos están en hora de Los Ángeles; las fechas se escriben al mediodía), fecha fin prevista = último día planeado, y % de recepción en negro y de entrega a Logística contra los kg emitidos a fabricación (6.6)</td>
+</tr>
 <tr>
 <td>09/12/2026</td>
 <td>v3.3</td>
@@ -1047,7 +1052,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Galvanizado</td>
 <td>FECHA_FIN_PRODUCCION_PREVISTA</td>
-<td>Automática: día en que el planeado acumulado alcanza el peso de la subestructura (se acepta 1 kg de diferencia por redondeo). «Pendiente» significa que Producción ya empezó a planear la subestructura, pero lo planeado en sus hojas mensuales todavía no suma el peso; la celda tiene una nota con los kg planeados frente al peso (por ejemplo, 1.764 de 5.456 kg). Si Producción no ha planeado nada, inicio y fin quedan vacíos</td>
+<td>Automática: <strong>último día con kilos planeados</strong> en las hojas mensuales de Producción (de cualquier mes o año), aunque lo planeado sea mayor o menor que el peso. Si lo planeado todavía no completa el peso, la celda tiene una nota «Planeación incompleta» con los kg planeados frente al peso. Si Producción no ha planeado nada, inicio y fin quedan vacíos. Ejemplo: la 4125 (planeada del 25/11 al 9/12) muestra 25/11/2026 → 09/12/2026</td>
 </tr>
 <tr>
 <td>Galvanizado y Logística</td>
@@ -1062,7 +1067,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Galvanizado</td>
 <td>%_RECEPCION_EN_NEGRO</td>
-<td>Fórmula: kg recibidos ÷ PESO_KG_SUBESTRUCTURA de Galvanizado, con semáforo</td>
+<td>Fórmula: kg recibidos ÷ <strong>KG_EMITIDOS_A_FABRICACION</strong> (lo emitido por Dibujo); si no hay kg emitidos, ÷ PESO_KG_SUBESTRUCTURA. Con semáforo. Si se supera, se muestra el % real (no se limita a 100 %) con una nota ⚠</td>
 </tr>
 <tr>
 <td>Galvanizado</td>
@@ -1077,7 +1082,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Galvanizado</td>
 <td>%_ENTREGA_A_LOGISTICA</td>
-<td>Fórmula: kg entregados a Logística ÷ peso, con semáforo</td>
+<td>Fórmula: kg entregados a Logística ÷ KG_EMITIDOS_A_FABRICACION (si no hay, ÷ peso), con semáforo y nota ⚠ si se supera</td>
 </tr>
 <tr>
 <td>Logística</td>
@@ -1621,7 +1626,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Trazabilidad (mismo archivo en Producción Bogotá y Barranquilla, Galvanizado y Logística)</td>
 <td>TRAZABILIDAD</td>
-<td>v1.3.1</td>
+<td>v1.4</td>
 </tr>
 <tr>
 <td>App web</td>
@@ -2105,7 +2110,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tbody>
 <tr>
 <td>A</td>
-<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.10, TRAZABILIDAD v1.3.1</td>
+<td>Código fuente: MACRO_COMERCIAL v14.15, MAESTRA_POLYUPROTEC v4.13, PRODUCCION_V2 v4.10, TRAZABILIDAD v1.4</td>
 </tr>
 <tr>
 <td>B</td>

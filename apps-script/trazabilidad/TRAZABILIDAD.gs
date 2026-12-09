@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.3.1 · 09-12-2026)
+//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.4 · 09-12-2026)
 //  Mismo archivo en 4 proyectos: Producción V2 Bogotá, Producción V2 Barranquilla,
 //  Galvanizado y Logística. No cambia nada de lo que ya existe en esos archivos.
 //
@@ -7,8 +7,8 @@
 //
 //  PRODUCCIÓN (cada hora y con 🔄 Sincronizar diario → Cronograma):
 //    calcula por subestructura de su planta: fecha de inicio PREVISTA (primer día con
-//    PLANEADO > 0), fecha de fin PREVISTA (día en que el planeado acumulado alcanza el
-//    peso; si no lo alcanza: "Pendiente") y kg ENTREGADOS EN NEGRO (suma de la fila
+//    PLANEADO > 0), fecha de fin PREVISTA (v1.4: ÚLTIMO día con PLANEADO > 0, en todas las
+//    hojas mensuales) y kg ENTREGADOS EN NEGRO (suma de la fila
 //    ENTREGA MATERIAL EN NEGRO; no se mezcla con TOTAL REAL INF. PRODUCCION).
 //    Deja ese resumen en una hoja oculta TRAZ_PRODUCCION_<PLANTA> dentro de Galvanizado
 //    y de Logística, y actualiza sus columnas.
@@ -17,6 +17,12 @@
 //    digita Galvanizado. Semáforos de recepción y de entrega.
 //  LOGÍSTICA: columnas nuevas con las 4 fechas y el avance de la entrega de Galvanizado
 //    (todas de sincronización, protegidas con aviso).
+//  v1.4 (09-12-2026, Fase 1 de la reunión):
+//    R1 · las fechas se escriben al mediodía: los archivos están en hora de Los Ángeles y los scripts
+//         en la de Bogotá, y una fecha a medianoche se veía un día antes (4125: 24/11 en vez de 25/11).
+//    R2 · fecha fin prevista = último día con kilos planeados (ya no "Pendiente").
+//    R3-A · %_RECEPCION_EN_NEGRO y % de entrega a Logística se calculan contra KG_EMITIDOS_A_FABRICACION;
+//         si no hay kg emitidos, contra el peso de siempre. Si se supera, se conserva el % real y se avisa.
 //  v1.3 (09-12-2026): KG_EMITIDOS_A_FABRICACION (columna H de Producción, sin duplicar entre meses) en
 //    Galvanizado y Logística; Logística ve además KG_RECIBIDOS_EN_NEGRO y %_RECEPCION_EN_NEGRO (mismo
 //    valor y semáforo que Galvanizado). Las columnas que falten se insertan con el botón de cada área,
@@ -24,7 +30,7 @@
 //  Siempre se ESCRIBEN valores (no se suman): repetir la sincronización da el mismo resultado.
 // ════════════════════════════════════════════════════════════════════════════
 var TRAZ = {
-  VERSION: '1.3.1',
+  VERSION: '1.4',
   IDS: {
     PROD_BOGOTA:       '1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',
     PROD_BARRANQUILLA: '1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',
@@ -87,7 +93,14 @@ function trazNum_(v) {
   else t = t.replace(/,/g, '');
   var n = Number(t); return isFinite(n) ? n : 0;
 }
-function trazFecha_(v) { return (v instanceof Date && !isNaN(v) && v.getFullYear() >= 2000) ? v : null; }
+function trazFecha_(v) { return (v instanceof Date && !isNaN(v) && v.getFullYear() >= 2000) ? trazMediodia_(v) : null; }
+/**
+ * v1.4 (R1) · Fecha del día a las 12:00 (hora del script). Los archivos están en hora de Los Ángeles y el script en
+ * la de Bogotá: una fecha a medianoche de Bogotá se mostraba el día anterior. Al mediodía se ve el mismo día en ambas.
+ */
+function trazMediodia_(v) { return new Date(v.getFullYear(), v.getMonth(), v.getDate(), 12, 0, 0); }
+/** v1.4 (R3-A) · Peso de referencia de los %: kg emitidos a fabricación si hay (> 0); si no, el peso de siempre. */
+function trazBase_(emit, peso) { var e = Number(emit); return (emit !== '' && emit !== null && isFinite(e) && e > 0) ? e : (Number(peso) > 0 ? Number(peso) : 0); }
 function trazColLetra_(c) { var s = ''; while (c > 0) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; }
 function trazClave_(op, sub, planta) { return String(op).trim().replace(/\.0$/, '') + '|' + trazNorm_(sub) + '|' + planta; }
 
@@ -162,15 +175,17 @@ function trazIndexar_(lista) {
  */
 function trazResumirProduccion_(filas, ahora) {
   return filas.map(function(f) {
+    // v1.4 (R2): inicio = primer día con planeado > 0 · fin = ÚLTIMO día con planeado > 0 (todas las hojas mensuales,
+    // de cualquier mes o año; las claves aaaa-mm-dd se ordenan cronológicamente). (R1): fechas al mediodía.
     var dias = Object.keys(f.planDias || {}).filter(function(k) { return f.planDias[k] > 0; }).sort();
     var total = 0, ini = null, fin = null;
     dias.forEach(function(k) {
-      var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+      var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0);
       if (!ini) ini = d;
       total += f.planDias[k];
-      if (!fin && f.peso > 0 && total >= f.peso - Math.max(TRAZ.TOL_KG, f.peso * TRAZ.TOL)) fin = d;
+      fin = d;
     });
-    return [f.op, f.n, f.sub, f.planta, f.peso, Math.round(total * 100) / 100, ini || '', fin || (ini ? 'Pendiente' : ''),
+    return [f.op, f.n, f.sub, f.planta, f.peso, Math.round(total * 100) / 100, ini || '', fin || '',
             Math.round((f.ent || 0) * 100) / 100, trazFecha_(f.entIni) || '', trazFecha_(f.entFin) || '',
             Math.round((f.real || 0) * 100) / 100, ahora,
             (f.emit === null || f.emit === undefined || f.emit === '') ? '' : Math.round(f.emit * 100) / 100];   // v1.3
@@ -200,7 +215,7 @@ function trazLeerResumenProduccion_(ss) {
     v.forEach(function(r) {
       if (!String(r[0]).trim()) return;
       out.push({ op: String(r[0]).trim().replace(/\.0$/, ''), n: r[1], sub: String(r[2]), planta: trazPlanta_(r[3]) || p,
-                 peso: trazNum_(r[4]), plan: trazNum_(r[5]), ini: r[6], fin: r[7], negro: trazNum_(r[8]),
+                 peso: trazNum_(r[4]), plan: trazNum_(r[5]), ini: trazFecha_(r[6]) || '', fin: trazFecha_(r[7]) || (r[7] === 'Pendiente' ? '' : r[7]), negro: trazNum_(r[8]),   // v1.4: fechas al mediodía
                  emit: (r[13] === '' || r[13] === null || r[13] === undefined) ? '' : trazNum_(r[13]) });   // v1.3
       if (r[12] instanceof Date) act[p] = r[12];
     });
@@ -404,12 +419,16 @@ function trazFormatoDatos_(sh, def, cols, forzar) {
   return true;
 }
 
-/** Nota que explica «Pendiente»: cuánto lleva planeado Producción frente al peso. */
+/** Miles con punto (1.234). */
+function trazMil_(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+/**
+ * Nota de la fecha fin prevista. v1.4 (R2): la fecha fin es el último día planeado; si lo planeado todavía no
+ * completa el peso, la nota lo dice (informativa, no cambia la fecha). Sin planeación o completa: sin nota.
+ */
 function trazNotaPendiente_(r) {
-  if (!r || r.fin !== 'Pendiente') return '';
-  var pct = r.peso > 0 ? Math.round(r.plan / r.peso * 100) : 0, mil = function(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-  return 'Pendiente: Producción ha planeado ' + mil(r.plan) + ' de ' + mil(r.peso) +
-    ' kg (' + pct + ' %) en sus hojas mensuales. La fecha fin prevista aparece cuando la planeación diaria completa el peso de la subestructura.';
+  if (!r || !r.fin || !(r.peso > 0) || !(r.plan > 0) || r.plan >= r.peso - Math.max(TRAZ.TOL_KG, r.peso * TRAZ.TOL)) return '';
+  return 'Planeación incompleta: Producción ha planeado ' + trazMil_(r.plan) + ' de ' + trazMil_(r.peso) + ' kg (' +
+    Math.round(r.plan / r.peso * 100) + ' %). La fecha fin es el último día planeado hasta hoy.';
 }
 
 /** Semáforo: 🔴 0 % · 🟡 entre 0 y 100 % · 🟢 100 % o más (el valor real se conserva). */
@@ -439,19 +458,32 @@ function trazLlenarGalvanizado_(shG, resumen) {
   var res = { actualizadas: 0, sinProduccion: [], difPeso: [], exceso: [], sinCombinar: fmtG.sinCombinar || 0 };
   if (nF < 1) return res;
   var vacio = function() { var a = []; for (var k = 0; k < nF; k++) a.push(['']); return a; };
-  var ini = vacio(), fin = vacio(), negro = vacio(), fxR = vacio(), fxE = vacio(), notas = vacio(), notasFin = vacio(), emit = vacio();
+  var ini = vacio(), fin = vacio(), negro = vacio(), fxR = vacio(), fxE = vacio(), notas = vacio(), notasFin = vacio(), emit = vacio(), notasE = vacio();
   var L = trazColLetra_(cPeso), R = trazColLetra_(cols['KG_RECIBIDOS_EN_NEGRO']), E = trazColLetra_(cols['KG_ENTREGADOS_A_LOGISTICA']);
+  // v1.4 (R3-A): referencia = KG_EMITIDOS_A_FABRICACION si es > 0; si no, el peso de la subestructura (columna L)
+  var M = cols['KG_EMITIDOS_A_FABRICACION'] ? trazColLetra_(cols['KG_EMITIDOS_A_FABRICACION']) : null;
+  var kgEnt = cols['KG_ENTREGADOS_A_LOGISTICA'] ? shG.getRange(TRAZ.FILA_INI, cols['KG_ENTREGADOS_A_LOGISTICA'], nF, 1).getValues() : [];
+  var fxPct = function(num, f) {
+    if (!M) return '=IF($' + L + f + '="","",IFERROR(N(' + num + f + ')/$' + L + f + ',""))';
+    return '=IF(AND(N(' + M + f + ')<=0,$' + L + f + '=""),"",IFERROR(N(' + num + f + ')/IF(N(' + M + f + ')>0,' + M + f + ',$' + L + f + '),""))';
+  };
   subs.forEach(function(s) {
     var i = s.fila - TRAZ.FILA_INI, f = s.fila, r = trazBuscar_(idx.mapa, idx.porOp, s.op, s.sub, s.planta);
-    fxR[i][0] = trazFx_(shG, '=IF($' + L + f + '="","",IFERROR(N(' + R + f + ')/$' + L + f + ',""))');
-    fxE[i][0] = trazFx_(shG, '=IF($' + L + f + '="","",IFERROR(N(' + E + f + ')/$' + L + f + ',""))');
+    fxR[i][0] = trazFx_(shG, fxPct(R, f));
+    fxE[i][0] = trazFx_(shG, fxPct(E, f));
+    var baseE = trazBase_(r && M ? r.emit : '', s.peso), ent = kgEnt[i] ? trazNum_(kgEnt[i][0]) : 0;
+    if (baseE > 0 && ent > baseE * (1 + TRAZ.TOL)) {   // v1.4: entregado a Logística por encima de la referencia
+      notasE[i][0] = '⚠ Entregado a Logística más de lo ' + (r && M && trazBase_(r.emit, 0) > 0 ? 'emitido a fabricación' : 'esperado') + ': ' + trazMil_(ent) + ' kg de ' + trazMil_(baseE) + ' kg.';
+      res.exceso.push(s.op + ' · ' + s.sub + ' (entrega a Logística)');
+    }
     if (!r) { res.sinProduccion.push(s.op + ' · ' + s.sub + ' (' + (s.planta || 'sin planta') + ')'); return; }
     ini[i][0] = r.ini || ''; fin[i][0] = r.fin || ''; negro[i][0] = r.negro; notasFin[i][0] = trazNotaPendiente_(r);
     emit[i][0] = (r.emit === undefined || r.emit === null) ? '' : r.emit;   // v1.3
     res.actualizadas++;
     if (r.peso > 0 && s.peso > 0 && Math.abs(r.peso - s.peso) > 1) res.difPeso.push(s.op + ' · ' + s.sub + ': Producción ' + Math.round(r.peso) + ' kg / Galvanizado ' + Math.round(s.peso) + ' kg');
-    if (s.peso > 0 && r.negro > s.peso * (1 + TRAZ.TOL)) {
-      notas[i][0] = '⚠ Recibido más de lo esperado: ' + Math.round(r.negro) + ' kg de ' + Math.round(s.peso) + ' kg.';
+    var baseR = trazBase_(M ? r.emit : '', s.peso);   // v1.4 (R3-A)
+    if (baseR > 0 && r.negro > baseR * (1 + TRAZ.TOL)) {
+      notas[i][0] = '⚠ Recibido en negro más de lo ' + (M && trazBase_(r.emit, 0) > 0 ? 'emitido a fabricación' : 'esperado') + ': ' + trazMil_(r.negro) + ' kg de ' + trazMil_(baseR) + ' kg.';
       res.exceso.push(s.op + ' · ' + s.sub);
     }
   });
@@ -465,7 +497,7 @@ function trazLlenarGalvanizado_(shG, resumen) {
   put('KG_EMITIDOS_A_FABRICACION', emit);
   put('KG_RECIBIDOS_EN_NEGRO', negro);
   put('%_RECEPCION_EN_NEGRO', fxR, true, notas);
-  put('%_ENTREGA_A_LOGISTICA', fxE, true);
+  put('%_ENTREGA_A_LOGISTICA', fxE, true, notasE);
   return res;
 }
 
@@ -503,14 +535,17 @@ function trazLlenarLogistica_(shL, resumen, galv) {
   var res = { actualizadas: 0, sinProduccion: [], sinGalvanizado: [], sinCombinar: fmtL.sinCombinar || 0 };
   if (last < TRAZ.FILA_INI) return res;
   var iP = trazIndexar_(resumen), iG = trazIndexar_(galv || []), nF = last - TRAZ.FILA_INI + 1;
-  var out = [], notasFin = [];
-  for (var k = 0; k < nF; k++) { out.push(TRAZ.LOG.map(function() { return ''; })); notasFin.push(['']); }
+  var out = [], notasFin = [], notasR = [], notasE = [];
+  for (var k = 0; k < nF; k++) { out.push(TRAZ.LOG.map(function() { return ''; })); notasFin.push(['']); notasR.push(['']); notasE.push(['']); }
   subs.forEach(function(s) {
     var i = s.fila - TRAZ.FILA_INI, p = trazBuscar_(iP.mapa, iP.porOp, s.op, s.sub, s.planta), g = trazBuscar_(iG.mapa, iG.porOp, s.op, s.sub, s.planta);
     var kg = g ? (g.kgEnt === '' ? 0 : g.kgEnt) : '';
-    var base = g && g.peso > 0 ? g.peso : s.peso;
-    // v1.3: % de recepción en negro = el mismo cálculo de Galvanizado (kg en negro / peso de Galvanizado)
-    var negro = p ? (p.negro || 0) : 0;
+    // v1.4 (R3-A): el mismo cálculo de Galvanizado: referencia = kg emitidos a fabricación (> 0);
+    // si no hay, el peso de Galvanizado (y si no existe en Galvanizado, el de Logística)
+    var base = trazBase_(p ? p.emit : '', g && g.peso > 0 ? g.peso : s.peso);
+    var negro = p ? (p.negro || 0) : 0, conEmit = !!(p && trazBase_(p.emit, 0) > 0);
+    if (base > 0 && negro > base * (1 + TRAZ.TOL)) notasR[i][0] = '⚠ Recibido en negro más de lo ' + (conEmit ? 'emitido a fabricación' : 'esperado') + ': ' + trazMil_(negro) + ' kg de ' + trazMil_(base) + ' kg.';
+    if (g && base > 0 && kg > base * (1 + TRAZ.TOL)) notasE[i][0] = '⚠ Galvanizado entregó más de lo ' + (conEmit ? 'emitido a fabricación' : 'esperado') + ': ' + trazMil_(kg) + ' kg de ' + trazMil_(base) + ' kg.';
     var fila = {
       'FECHA_INICIO_PRODUCCION_PREVISTA': p ? (p.ini || '') : '',
       'FECHA_FIN_PRODUCCION_PREVISTA': p ? (p.fin || '') : '',
@@ -530,6 +565,8 @@ function trazLlenarLogistica_(shL, resumen, galv) {
   });
   TRAZ.LOG.forEach(function(d, j) { if (cols[d[0]]) shL.getRange(TRAZ.FILA_INI, cols[d[0]], nF, 1).setValues(out.map(function(r) { return [r[j]]; })); });
   if (cols['FECHA_FIN_PRODUCCION_PREVISTA']) shL.getRange(TRAZ.FILA_INI, cols['FECHA_FIN_PRODUCCION_PREVISTA'], nF, 1).setNotes(notasFin);
+  if (cols['%_RECEPCION_EN_NEGRO']) shL.getRange(TRAZ.FILA_INI, cols['%_RECEPCION_EN_NEGRO'], nF, 1).setNotes(notasR);       // v1.4
+  if (cols['%_ENTREGA_GALVANIZADO']) shL.getRange(TRAZ.FILA_INI, cols['%_ENTREGA_GALVANIZADO'], nF, 1).setNotes(notasE);     // v1.4
   return res;
 }
 

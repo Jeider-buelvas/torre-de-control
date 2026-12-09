@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════
-//  PLANTILLA GALVANIZADO — menú 🔗 Trazabilidad (v1.1 · 09-12-2026: kg emitidos a fabricación)
+//  PLANTILLA GALVANIZADO — menú 🔗 Trazabilidad (v1.2 · 09-12-2026: Fase 1 — fechas sin desfase, fin = último día planeado, % contra kg emitidos)
 //  Usa TRAZABILIDAD.gs (mismo archivo que en Producción y Logística).
 // ════════════════════════════════════════════════════════════
 function onOpen() {
@@ -67,9 +67,9 @@ function trazAvisosGalvanizado_(galv) {
 
 function ayudaTrazabilidadGalvanizado() {
   SpreadsheetApp.getUi().alert('🔗 Trazabilidad Producción → Galvanizado → Logística',
-    'Columnas azules (automáticas, no se digitan):\n• Fecha inicio / fin de Producción PREVISTAS (de su planeación diaria; "Pendiente" si la planeación aún no completa el peso).\n• Kg emitidos a fabricación: KG EMITIDOS A FABRICACION de Producción, sin duplicar entre meses (informativo; no cambia el %).\n• Kg recibidos en negro: suma de ENTREGA MATERIAL EN NEGRO de Producción.\n\n' +
+    'Columnas azules (automáticas, no se digitan):\n• Fecha inicio / fin de Producción PREVISTAS: primer y último día con kilos planeados en la planeación diaria (todos los meses).\n• Kg emitidos a fabricación: KG EMITIDOS A FABRICACION de Producción (lo emitido por Dibujo), sin duplicar entre meses.\n• Kg recibidos en negro: suma de ENTREGA MATERIAL EN NEGRO de Producción.\n\n' +
     'Columnas amarillas (las digita Galvanizado):\n• Fecha inicio y fin de entrega a Logística.\n• Kg entregados a Logística (acumulado).\n\n' +
-    'Semáforos (% sobre PESO_KG_SUBESTRUCTURA de Galvanizado): 🔴 0 % · 🟡 parcial · 🟢 completo.\n\n' +
+    'Semáforos (% sobre los kg emitidos a fabricación; si no hay, sobre PESO_KG_SUBESTRUCTURA): 🔴 0 % · 🟡 parcial · 🟢 completo. Si se supera, se muestra el % real con una nota ⚠.\n\n' +
     'Se actualiza sola cada hora; el botón la actualiza al momento. Cada subestructura y cada planta tienen sus propios datos.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
