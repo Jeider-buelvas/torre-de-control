@@ -147,3 +147,19 @@ const e4=boton(G4,t4,GB,'sincronizarFechasProduccion');boton(L4,t4,LB,'sincroniz
 const s4=hoja(G4,'Cronograma'),l4=hoja(L4,'Cronograma');
 ok(G9.every((h,i)=>enc(s4,38+i)===h)&&L9.every((h,i)=>enc(l4,38+i)===h)&&/Se agregarán 9 columnas/.test(e4.alertas[0]),'Galvanizado y Logística nuevas: 9 columnas en el mismo orden');
 ok(val(s4,8,40)===3600&&val(l4,9,40)===3600,'Y reciben los kg emitidos igual');
+
+console.log('— 7. Filtro activo (lo que pasó en los archivos reales) y formato revisado en cada bloque (v1.3.1)');
+const G5=area(IDS.G,'Galv 5',['Recepción Material','Galvanizado'],SUBS),L5=area(IDS.L,'Log 5',['Recepción de material','Embalaje','Cargue'],SUBS);
+const t5={[IDS.BAQ]:BAQ,[IDS.BOG]:BOG,[IDS.G]:G5,[IDS.L]:L5};
+const s5=hoja(G5,'Cronograma');s5.filtradas=[11];   // un filtro oculta la fila 11 (2.ª fila de PRIORIDAD (6-10) Bogotá)
+{const env=entorno(t5,BAQ,{docProps:{PLANTA:'BARRANQUILLA'}});env.G.LockService=lock;env.G.SpreadsheetApp.flush=()=>{};cargar(P49,env,['sincronizarDiarioACronograma'],TRAZ_SRC).sincronizarDiarioACronograma();}
+let e5=boton(G5,t5,GB,'sincronizarFechasProduccion');
+const comb5=c=>s5.merges.filter(m=>m.c===c).map(m=>m.r).sort((a,b)=>a-b).join();
+ok(comb5(40)==='6,8,12'&&/1 bloque\(s\) no se pudieron combinar porque la hoja tiene un FILTRO/.test(e5.alertas.slice(-1)[0]),'Con un filtro activo: combina todos los bloques que puede (6, 8, 12), y el aviso pide quitar el filtro para el que falta');
+ok(global.FORMATOS_CELDA['Cronograma!12,40']==='#,##0 "kg"','El formato kg se aplica igual aunque haya filtro');
+s5.filtradas=[];e5=boton(G5,t5,GB,'sincronizarFechasProduccion');
+ok(comb5(40)==='6,8,10,12'&&!/FILTRO/.test(e5.alertas.slice(-1)[0]),'Sin el filtro, el siguiente botón combina el bloque que faltaba y ya no avisa');
+for(let r=6;r<=13;r++)global.FORMATOS_CELDA['Cronograma!'+r+',40']='d/m/yyyy';   // algo deja la columna con formato de fecha
+global.FORMATOS_CELDA['Cronograma!6,40']='#,##0 "kg"';                           // …menos en la fila 6
+boton(G5,t5,GB,'sincronizarFechasProduccion');
+ok(global.FORMATOS_CELDA['Cronograma!8,40']==='#,##0 "kg"'&&global.FORMATOS_CELDA['Cronograma!10,40']==='#,##0 "kg"','Si alguna subestructura queda con formato de fecha (aunque la fila 6 esté bien), la sincronización lo repara');

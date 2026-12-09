@@ -56,11 +56,12 @@ class Range {
   getMergedRanges() { return this.sh.merges.filter(m => this._cruza(m)).map(m => new Range(this.sh, m.r, m.c, m.nr, m.nc)); }
   breakApart() { this.sh.merges = this.sh.merges.filter(m => !this._cruza(m)); return this._px; }
   mergeVertically() { if (this.sh.merges.some(m => this._cruza(m))) throw new Error('mergeVertically: ya hay combinadas');
+    if ((this.sh.filtradas || []).some(f => f >= this.r && f < this.r + this.nr)) throw new Error('No se pueden combinar celdas en una fila filtrada.');
     for (let j = 0; j < this.nc; j++) { for (let i = 1; i < this.nr; i++) this.sh.cells.delete((this.r + i) + ',' + (this.c + j)); this.sh.merges.push({ r: this.r, c: this.c + j, nr: this.nr, nc: 1 }); }
     this.sh.combinaciones = (this.sh.combinaciones || 0) + 1; return this._px; }
 }
 class Sheet {
-  constructor(ss, name, data) { this.ss = ss; this.name = name; this.cells = new Map(); this.hidden = false; this.cf = []; this.columnasInsertadas = []; this.merges = []; this.maxR = (data && data.maxR) || 1000; this.maxC = (data && data.maxC) || 60;
+  constructor(ss, name, data) { this.ss = ss; this.name = name; this.cells = new Map(); this.hidden = false; this.cf = []; this.columnasInsertadas = []; this.merges = []; this.filtradas = []; this.maxR = (data && data.maxR) || 1000; this.maxC = (data && data.maxC) || 60;
     if (data) for (const [k, [v, f]] of Object.entries(data.cells)) this.cells.set(k, { v, f });
     const px = new Proxy(this, { get: (t, p) => (p in t ? t[p] : (typeof p === 'string' ? (() => px) : undefined)) }); this._px = px; return px; }
   _valor(r, c) { const x = this.cells.get(r + ',' + c); if (!x) return ''; if (x.f && (x.v === undefined || x.v === null)) return ''; return x.v === null || x.v === undefined ? '' : dec(x.v); }

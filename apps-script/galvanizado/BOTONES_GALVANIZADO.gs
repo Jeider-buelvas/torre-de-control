@@ -49,7 +49,7 @@ function sincronizarFechasProduccion() {
       trazLista_('Sin datos en Producción', r.sinProduccion) +
       trazLista_('⚠ Peso distinto en Producción y Galvanizado', r.difPeso) +
       trazLista_('⚠ Recibido más de lo esperado', r.exceso) +
-      trazLista_('⚠ Revisar fechas de entrega a Logística', avisos) + nota, ui.ButtonSet.OK);
+      trazLista_('⚠ Revisar fechas de entrega a Logística', avisos) + trazAvisoFiltro_(r.sinCombinar) + nota, ui.ButtonSet.OK);
   } catch (e) {
     ui.alert('⚠ No se pudo sincronizar: ' + e.message);
   } finally { lock.releaseLock(); }

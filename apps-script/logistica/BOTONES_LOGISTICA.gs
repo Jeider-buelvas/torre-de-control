@@ -40,7 +40,7 @@ function sincronizarFechasGalvanizado() {
       'Producción: Bogotá ' + trazHora_(prod.actualizado.BOGOTA) + ' · Barranquilla ' + trazHora_(prod.actualizado.BARRANQUILLA) + '.\n' +
       'Galvanizado: datos ' + fuente + '.' +
       trazLista_('Sin datos en Producción', r.sinProduccion) +
-      trazLista_('Sin datos en Galvanizado', r.sinGalvanizado), ui.ButtonSet.OK);
+      trazLista_('Sin datos en Galvanizado', r.sinGalvanizado) + trazAvisoFiltro_(r.sinCombinar), ui.ButtonSet.OK);
   } catch (e) {
     ui.alert('⚠ No se pudo sincronizar: ' + e.message);
   } finally { lock.releaseLock(); }
