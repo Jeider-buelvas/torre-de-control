@@ -1,5 +1,19 @@
 // ============================================================
-//  MACRO_COMERCIAL — v14.15
+//  MACRO_COMERCIAL — v14.16
+//  v14.16: Envío / actualización de O.P. con FILTROS ACTIVOS en los cronogramas de las áreas.
+//          Causa (OP 4157, Dibujo): el filtro general terminaba en la primera fila del bloque nuevo y
+//          Google no deja combinar celdas que crucen el borde de un filtro; v14.10 solo quitaba los
+//          criterios, no el filtro. Además el error de combinar sale tarde (Google agrupa los cambios),
+//          fuera del try, y cortaba la escritura del bloque (sin combinar, sin bordes).
+//          · _soltarFiltro: guarda rango y criterios, QUITA el filtro general y lo vuelve a poner al final
+//            (también si hay error) con los mismos criterios, ampliado a las filas nuevas y sin cortar
+//            bloques combinados. No toca las vistas de filtro (Apps Script no las ve).
+//          · _combinarSeguro: combina, confirma (flush) y, si una combinación falla (p. ej. una vista de
+//            filtro guardada cruza el bloque), sigue con lo demás y lo avisa como «pendiente».
+//          · Actualizar completa bloques que quedaron a medias: combina lo que falte en cada
+//            subestructura y pone los bordes, sin borrar datos de las áreas ni duplicar la O.P.
+//          · Si falla la CREACIÓN en un área, se retiran las filas recién creadas (no queda a medias).
+//          · El resumen y REGISTRO_CAMBIOS dicen qué áreas quedaron bien, cuáles pendientes y por qué.
 //  v14.15: 🧹 Producción: retirar tareas antiguas (Corte, Armado, Soldadura, Calidad) de los Cronogramas de
 //          Producción. Quita los bloques antiguos duplicados (la O.P. ya tiene su bloque nuevo) y los de la otra
 //          planta; convierte a Kg Fabricados + Entrega en negro las O.P. antiguas terminadas. Revisar / aplicar,
@@ -1121,7 +1135,7 @@ function _sincronizarOPConAreas(ss, ws) {
 
     // ---------- 3) EJECUTAR ----------
     var reg = _nuevoRegistro(op);
-    var creadas = [], actualizadas = [], quitadasOk = [], omitidas = [], fallidas = [];
+    var creadas = [], actualizadas = [], quitadasOk = [], omitidas = [], fallidas = [], pendientes = [];   // v14.16: pendientes
     var trabajo = plan.filter(function(p) { return p.accion !== 'error' && p.accion !== 'omitir'; });
     grupo('error').forEach(function(p) { fallidas.push((p.etiqueta || p.area) + ': ' + p.error); });
     grupo('omitir').forEach(function(p) { omitidas.push(p.etiqueta || p.area); });
@@ -1130,8 +1144,10 @@ function _sincronizarOPConAreas(ss, ws) {
       var nom = p.etiqueta || p.area;   // v14.8: "Produccion · BOGOTÁ" cuando hay dos archivos
       ss.toast('Área ' + (i + 1) + ' de ' + trabajo.length + '...', '📤 ' + nom, 4);
       var origen = 'Cronograma ' + nom;
-      var restaurarFiltro = _soltarFiltro(p.tSheet);   // v14.10
+      _PENDIENTES_COMBINAR = [];                       // v14.16
+      var restaurarFiltro = function() { return ''; };
       try {
+        restaurarFiltro = _soltarFiltro(p.tSheet);     // v14.16: quita el filtro general (se repone abajo)
         if (p.accion === 'crear') {
           _enviarAPlantillaArea(p.id, p.area, op, m.nombreOp, m.cliente, m.comercial, m.sede,
                                 m.numSubs, m.numAreas, kgTotal, p.datos, fechaEntrega, p.tSheet, plantasSub);   // v14.8
@@ -1159,10 +1175,19 @@ function _sincronizarOPConAreas(ss, ws) {
           reg.add(origen, p.area, '', '', 'OP', 'en cronograma (' + p.blk.len + ' filas)', 'eliminada');
           quitadasOk.push(nom);
         }
+        SpreadsheetApp.flush();   // v14.16: cualquier error de Google sale aquí, dentro del try
       } catch (e) {
         fallidas.push(nom + ': ' + e.message);
+        reg.add(origen, p.area, '', '', 'ERROR al ' + p.accion, '', e.message);   // v14.16
       } finally {
-        restaurarFiltro();   // v14.10: el filtro del área queda como estaba
+        var avisoFiltro = restaurarFiltro(p.blk ? p.blk.start : null);   // v14.16: el filtro queda como estaba (ampliado)
+        if (avisoFiltro) { pendientes.push(nom + ': ' + avisoFiltro); reg.add(origen, p.area, '', '', 'Filtro', '', avisoFiltro); }
+        if (_PENDIENTES_COMBINAR.length) {
+          var txtC = _PENDIENTES_COMBINAR.length + ' celda/s sin combinar (' + _PENDIENTES_COMBINAR[0].split(': ').slice(1).join(': ') +
+                     '). Posible vista de filtro guardada que cruza la O.P.: ajústala o quítala y vuelve a Enviar / Actualizar.';
+          pendientes.push(nom + ': ' + txtC);
+          reg.add(origen, p.area, '', '', 'Celdas sin combinar', '', _PENDIENTES_COMBINAR.join(' | '));
+        }
       }
     });
 
@@ -1184,7 +1209,8 @@ function _sincronizarOPConAreas(ss, ws) {
     if (actualizadas.length) msg += '\n🔄 Actualizada en: ' + actualizadas.join(', ');
     if (quitadasOk.length)   msg += '\n🗑 Quitada de: ' + quitadasOk.join(', ');
     if (omitidas.length)     msg += '\n⏭ No se quitó de: ' + omitidas.join(', ');
-    if (fallidas.length)     msg += '\n\n⚠️ Falló en:\n' + fallidas.join('\n');
+    if (pendientes.length)   msg += '\n\n🟡 Quedó pendiente (se completa al volver a Enviar / Actualizar):\n' + pendientes.join('\n');   // v14.16
+    if (fallidas.length)     msg += '\n\n⚠️ Falló en (se puede volver a ejecutar sin duplicar):\n' + fallidas.join('\n');
     if (reg.n())             msg += '\n\n📋 ' + reg.n() + ' cambio/s anotados en "' + HOJA_REGISTRO + '".';
     ui.alert(msg);
   } finally {
@@ -1354,28 +1380,101 @@ function _crearHojaOP(ss, op, nombreOp, cliente, comercial, sede, numSubs, kgTot
 // ============================================================
 
 /**
- * v14.10 — Suelta el filtro de la hoja (si oculta filas) y devuelve una función que lo
- * vuelve a poner con los mismos criterios. Sin filtro o sin criterios: no hace nada.
+ * v14.16 — Quita el filtro general del Cronograma mientras Comercial escribe y devuelve una
+ * función que lo vuelve a poner con el mismo rango (ampliado a las filas nuevas) y los mismos
+ * criterios. La función devuelve '' si todo quedó bien o un aviso. Sin filtro: no hace nada.
+ * (v14.10 solo quitaba los criterios; el borde del filtro seguía impidiendo combinar.)
  */
 function _soltarFiltro(sh) {
-  var nada = function() {};
+  var nada = function() { return ''; };
   var f = null;
   try { f = sh && sh.getFilter(); } catch (e) { return nada; }
   if (!f) return nada;
-  var r = f.getRange(), c0 = r.getColumn(), n = r.getNumColumns(), crit = {};
-  for (var c = c0; c < c0 + n; c++) {
-    var k = f.getColumnFilterCriteria(c);
-    if (k) crit[c] = k;
+  var r = f.getRange(), r0 = r.getRow(), c0 = r.getColumn(), nC = r.getNumColumns(), fin = r.getLastRow();
+  var ultAntes = sh.getLastRow(), crit = {};
+  for (var c = c0; c < c0 + nC; c++) {
+    try { var k = f.getColumnFilterCriteria(c); if (k) crit[c] = k; } catch (_) {}
   }
-  var cols = Object.keys(crit);
-  if (!cols.length) return nada;
-  cols.forEach(function(c) { f.removeColumnFilterCriteria(Number(c)); });
-  return function() {
+  f.remove();
+  SpreadsheetApp.flush();
+  return function(filaCambio) {
     try {
-      var f2 = sh.getFilter();
-      if (f2) cols.forEach(function(c) { f2.setColumnFilterCriteria(Number(c), crit[c]); });
-    } catch (e) { Logger.log('No se pudo restaurar el filtro de ' + sh.getName() + ': ' + e.message); }
+      SpreadsheetApp.flush();
+      if (sh.getFilter()) return '';   // alguien ya puso uno mientras tanto: se respeta
+      var ultDespues = sh.getLastRow(), delta = ultDespues - ultAntes, nuevoFin;
+      if (fin >= ultAntes)                           nuevoFin = Math.max(fin + delta, ultDespues);   // cubría todo: se amplía
+      else if (filaCambio && filaCambio <= fin)      nuevoFin = fin + delta;                          // cambio dentro del rango
+      else                                           nuevoFin = fin;
+      var intentos = [_finSinCortar(sh, c0, nC, nuevoFin, r0), _finSinCortar(sh, c0, nC, ultDespues, r0)];
+      var ultimoError = '';
+      for (var t = 0; t < intentos.length; t++) {
+        try {
+          var nf = sh.getRange(r0, c0, intentos[t] - r0 + 1, nC).createFilter();
+          Object.keys(crit).forEach(function(col) {
+            try { nf.setColumnFilterCriteria(Number(col), crit[col]); } catch (_) {}
+          });
+          SpreadsheetApp.flush();
+          return '';
+        } catch (e) { ultimoError = e.message; try { if (sh.getFilter()) sh.getFilter().remove(); } catch (_) {} }
+      }
+      return 'no se pudo volver a poner el filtro (' + ultimoError + ')';
+    } catch (e) {
+      Logger.log('No se pudo restaurar el filtro de ' + sh.getName() + ': ' + e.message);
+      return 'no se pudo volver a poner el filtro (' + e.message + ')';
+    }
   };
+}
+
+/** v14.16: fila final de un filtro que no corte celdas combinadas (Google no deja crearlo así). */
+function _finSinCortar(sh, c0, nC, fin, r0) {
+  fin = Math.min(Math.max(fin, r0 + 1), sh.getMaxRows());
+  for (var vuelta = 0; vuelta < 20; vuelta++) {
+    var mx = fin;
+    sh.getRange(fin, c0, 1, nC).getMergedRanges().forEach(function(m) { mx = Math.max(mx, m.getLastRow()); });
+    if (mx === fin) return fin;
+    fin = Math.min(mx, sh.getMaxRows());
+  }
+  return fin;
+}
+
+/** v14.16: ¿el rango ya es exactamente una celda combinada? */
+function _yaCombinado(rg) {
+  var ms = rg.getMergedRanges();
+  return ms.length === 1 && ms[0].getA1Notation() === rg.getA1Notation();
+}
+
+var _PENDIENTES_COMBINAR = [];   // v14.16: combinaciones que no se pudieron hacer en el área en curso
+
+/**
+ * v14.16: combina en vertical cada rango (columna de un bloque) y lo confirma con flush, para que
+ * un error salga AQUÍ y no más adelante. Si falla, sigue rango por rango y anota los que no se
+ * pudieron (p. ej. una vista de filtro guardada que cruza el bloque). romper = breakApart antes.
+ */
+function _combinarSeguro(rangos, romper) {
+  SpreadsheetApp.flush();   // lo escrito antes queda guardado aunque una combinación falle
+  try {
+    rangos.forEach(function(rg) {
+      if (romper) rg.breakApart();
+      if (romper || !_yaCombinado(rg)) rg.mergeVertically();
+      rg.setVerticalAlignment('middle');
+    });
+    SpreadsheetApp.flush();
+    return 0;
+  } catch (e) {
+    var fallos = 0;
+    rangos.forEach(function(rg) {
+      try {
+        if (_yaCombinado(rg)) { rg.setVerticalAlignment('middle'); return; }
+        if (romper) rg.breakApart();
+        rg.mergeVertically().setVerticalAlignment('middle');
+        SpreadsheetApp.flush();
+      } catch (e2) {
+        fallos++;
+        _PENDIENTES_COMBINAR.push(rg.getA1Notation() + ': ' + e2.message);
+      }
+    });
+    return fallos;
+  }
 }
 
 function _abrirCronograma(spreadsheetId) {
@@ -1571,12 +1670,7 @@ function _escribirSub(tSheet, ctx, s, subStart) {
 
   // Merges
   var mergeCols = [1, 6, 9, 10, 11, 12, 13, 18, 24, 25, 28, P(33), P(34)];
-  for (var mc = 0; mc < mergeCols.length; mc++) {
-    try {
-      tSheet.getRange(subStart, mergeCols[mc], TAREAS_POR_SUB, 1).mergeVertically();
-      tSheet.getRange(subStart, mergeCols[mc], TAREAS_POR_SUB, 1).setVerticalAlignment('middle');
-    } catch(_) {}
-  }
+  _combinarSeguro(mergeCols.map(function(c) { return tSheet.getRange(subStart, c, TAREAS_POR_SUB, 1); }), false);   // v14.16
 
   var bloqueRange = tSheet.getRange(subStart, 1, TAREAS_POR_SUB, Math.max(P(36), ctx.colFecha));
   bloqueRange.setBorder(true,true,true,true,null,null,'#000000',SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
@@ -1587,14 +1681,7 @@ function _escribirSub(tSheet, ctx, s, subStart) {
 function _cerrarBloqueOP(tSheet, ctx, start, len) {
   var P = ctx.P;
   var mergeColsOp = [2, 3, 4, 5, 6, 7, 8];
-  for (var mc2 = 0; mc2 < mergeColsOp.length; mc2++) {
-    try {
-      var rg = tSheet.getRange(start, mergeColsOp[mc2], len, 1);
-      rg.breakApart();
-      rg.mergeVertically();
-      rg.setVerticalAlignment('middle');
-    } catch(_) {}
-  }
+  _combinarSeguro(mergeColsOp.map(function(c) { return tSheet.getRange(start, c, len, 1); }), true);   // v14.16
 
   tSheet.getRange(start, 21, len, 1).setNumberFormat('dd/mm/yyyy');
   tSheet.getRange(start, 23, len, 1).setNumberFormat('dd/mm/yyyy');
@@ -1607,7 +1694,34 @@ function _cerrarBloqueOP(tSheet, ctx, start, len) {
   rgFecha.clearContent();
   tSheet.getRange(start, ctx.colFecha).setValue(_esFecha(ctx.fechaEntrega) ? ctx.fechaEntrega : '');
   rgFecha.setNumberFormat('dd/mm/yyyy').setHorizontalAlignment('center').setFontWeight('bold');
-  try { rgFecha.mergeVertically().setVerticalAlignment('middle'); } catch(_) {}
+  _combinarSeguro([rgFecha], false);   // v14.16
+}
+
+/**
+ * v14.16 — Completa una subestructura que quedó a medias por un error anterior: combina las
+ * columnas de Comercial que no estén combinadas y, si faltaba alguna, pone los bordes del bloque.
+ * No toca datos de las áreas (ESTADO, KG, fechas reales, observaciones). Devuelve # reparaciones.
+ */
+function _repararSub(tSheet, ctx, subStart) {
+  var P = ctx.P, T = ctx.T;
+  var cols = [1, 9, 10, 11, 12, 13, 18, 24, 25, 28, P(33), P(34)];   // las de _escribirSub, menos las de toda la O.P (2–8)
+  if (T < 2) return 0;
+  // Se combina solo una columna que no tenga ninguna combinación y cuyas filas de abajo no tengan
+  // datos digitados (las fórmulas de Comercial sí se pueden reemplazar: al combinar queda la de arriba).
+  // Así no se pierde nada que haya escrito un área ni se tocan O.P. antiguas con otra estructura.
+  var libres = cols.map(function(c) { return tSheet.getRange(subStart, c, T, 1); }).filter(function(rg) {
+    if (rg.getMergedRanges().length) return false;
+    var abajo = tSheet.getRange(subStart + 1, rg.getColumn(), T - 1, 1);
+    var val = abajo.getValues(), fx = abajo.getFormulas();
+    for (var i = 0; i < val.length; i++) if (!fx[i][0] && String(val[i][0]).trim() !== '') return false;
+    return true;
+  });
+  if (!libres.length) return 0;
+  _combinarSeguro(libres, false);
+  var bloque = tSheet.getRange(subStart, 1, T, Math.max(P(36), ctx.colFecha));
+  bloque.setBorder(true,true,true,true,null,null,'#000000',SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  bloque.setBorder(null,null,null,null,true,true,'#000000',SpreadsheetApp.BorderStyle.SOLID);
+  return libres.length;
 }
 
 /** CREA la OP en el cronograma del área (primer envío). */
@@ -1626,8 +1740,21 @@ function _enviarAPlantillaArea(spreadsheetId, area, op, nombreOp, cliente, comer
 
   var fila = tSheet.getLastRow() + 1;
   ctx.opStartRow = fila;
-  for (var s = 0; s < ctx.numSubsEf; s++) _escribirSub(tSheet, ctx, s, fila + s * ctx.T);
-  _cerrarBloqueOP(tSheet, ctx, fila, ctx.numSubsEf * ctx.T);
+  try {
+    for (var s = 0; s < ctx.numSubsEf; s++) _escribirSub(tSheet, ctx, s, fila + s * ctx.T);
+    _cerrarBloqueOP(tSheet, ctx, fila, ctx.numSubsEf * ctx.T);
+    SpreadsheetApp.flush();
+  } catch (e) {
+    // v14.16: no dejar la O.P a medias. Las filas desde «fila» se acaban de crear (no tienen datos de
+    // las áreas): se retiran para que el siguiente envío la cree completa.
+    try {
+      SpreadsheetApp.flush();
+      var ult = tSheet.getLastRow();
+      if (ult >= fila && String(tSheet.getRange(fila, 2).getValue()).trim() === String(op).trim())
+        tSheet.deleteRows(fila, ult - fila + 1);
+    } catch (_) {}
+    throw e;
+  }
 }
 
 /**
@@ -1710,6 +1837,11 @@ function _actualizarOPEnArea(tSheet, ctx, blk, registrar) {
     }
   }
 
+  // v14.16: completar subestructuras que quedaron sin combinar / sin bordes por un error anterior
+  for (var sr = 0; sr < hasta; sr++) {
+    var nRep = _repararSub(tSheet, ctx, start + sr * T);
+    if (nRep) { registrar(ctx.area, ctx.op + '_' + (sr + 1), '', 'Formato del bloque', 'incompleto', 'completado (' + nRep + ' columna/s combinadas)'); cambios++; }
+  }
   _cerrarBloqueOP(tSheet, ctx, start, len);
   return cambios;
 }
@@ -3373,8 +3505,10 @@ function migrarProduccionDosTareas() {
         // v14.8: el archivo donde está la OP; si está en los dos (antes de separar), el de su planta
         var conOP = archivos.filter(function(a) { return _bloqueOP(a.cron, m.op); });
         var dst = conOP.filter(function(a) { return a.planta && a.planta === _normPlanta(m.sede); })[0] || conOP[0] || archivos[0];
-        var restaurarFiltro = _soltarFiltro(dst.cron);   // v14.10
-        try { var res = _migrarProduccionOP(ss, ws, m, dst.id, dst.cron); } finally { restaurarFiltro(); }
+        var blkMig = _bloqueOP(dst.cron, m.op);
+        var restaurarFiltro = _soltarFiltro(dst.cron);   // v14.16 (quita y repone el filtro)
+        try { var res = _migrarProduccionOP(ss, ws, m, dst.id, dst.cron); SpreadsheetApp.flush(); }
+        finally { var avF = restaurarFiltro(blkMig ? blkMig.start : null); if (avF) r.errores.push(m.op + ' (filtro): ' + avF); }
         r[res.grupo].push(m.op);
         r.retiradas = r.retiradas.concat(res.retiradas || []);
       } catch (e) { r.errores.push(m.op + ': ' + e.message); }
