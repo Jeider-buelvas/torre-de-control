@@ -1,5 +1,5 @@
 'use strict';
-// Prueba · GESTIÓN OPERATIVA DE LOGÍSTICA (Trazabilidad v1.5.1 + Botones Logística v1.3.1 + Maestra v4.15)
+// Prueba · GESTIÓN OPERATIVA DE LOGÍSTICA (Trazabilidad v1.5.2 + Botones Logística v1.3.2 + Maestra v4.16)
 // Simulador de Sheets con un evaluador mínimo de las fórmulas que intervienen (espejo, fin real, inicio encadenado).
 const SIM = '/home/claude/sim/gsim_rep.js';
 const { Spreadsheet, entorno, cargar, colLet } = require(SIM);
@@ -159,7 +159,10 @@ chk(txt(sh.getRange(6, 21).getValue()) === txt(D(5, 9)) && hist(S).some(h => h[1
 
 console.log('Columnas automáticas y valores no válidos');
 editar(S, 15, 50, D(30, 9)); editar(S, 15, 47, 'otra tarea');
-chk(sh.getRange(15, 22).getValue() === 19 && txt(sh.getRange(15, 50).getValue()) === txt(D(30, 9)) && sh.getRange(15, 23).getFormula().startsWith('=IF(OR('), 'Maestra: fin digitado 30/09 → duración 19 días hábiles en V15; W sigue siendo fórmula y da 30/09');
+chk(txt(sh.getRange(15, 23).getValue()) === txt(D(30, 9)) && sh.getRange(15, 23).getFormula() === '' && sh.getRange(15, 22).getValue() === 5 && txt(sh.getRange(15, 50).getValue()) === txt(D(30, 9)), 'Maestra: fin digitado 30/09 → va directo a W15 (V15 no cambia) y el bloque lo muestra');
+chk(hist(S).some(h => h[12] === 'W15' && h[7] === 'Fecha fin real' && h[10] === 'Cambio permitido'), 'historial: cambio en W15');
+editar(S, 15, 50, '');
+chk(sh.getRange(15, 23).getFormula().startsWith('=IF(OR(U15=""') && txt(sh.getRange(15, 23).getValue()) === txt(D(10, 9)), 'al borrar el fin del bloque, W15 vuelve a su fórmula (10/09)');
 chk(sh.getRange(15, 47).getFormula() === '=IF(N15="";"";N15)' && sh.getRange(15, 14).getValue() === 'Recepción de material', 'descripción digitada se restaura; N no cambia');
 editar(S, 16, 49, 'dos');
 chk(sh.getRange(16, 22).getValue() === 2 && sh.getRange(16, 49).getFormula() === '=IF(V16="";"";V16)', 'duración no numérica: se rechaza');
@@ -204,14 +207,16 @@ const fNueva = f;   // 4160 sub 1
 editarSimple(fNueva, 48, D(1, 12));
 chk(txt(sh.getRange(fNueva, 21).getValue()) === txt(D(1, 12)) && sh.getRange(fNueva, 48).getFormula() === '=IF(U' + fNueva + '="";"";U' + fNueva + ')', 'inicio 01/12 → U y vuelve el espejo');
 editarSimple(fNueva, 50, D(4, 12));
-chk(sh.getRange(fNueva, 22).getValue() === 4 && txt(sh.getRange(fNueva, 50).getValue()) === txt(D(4, 12)), 'fin 04/12 → V = 4 días hábiles y W da 04/12');
+chk(txt(sh.getRange(fNueva, 23).getValue()) === txt(D(4, 12)) && sh.getRange(fNueva, 23).getFormula() === '' && sh.getRange(fNueva, 50).getFormula() !== '', 'fin 04/12 → va directo a W y vuelve el espejo');
 editarSimple(fNueva + 1, 49, 3);
 chk(sh.getRange(fNueva + 1, 22).getValue() === 3 && txt(sh.getRange(fNueva + 1, 21).getValue()) === txt(D(7, 12)) && txt(sh.getRange(fNueva + 1, 50).getValue()) === txt(D(9, 12)), 'duración 3 en Embalaje → V; inicio encadenado 07/12 y fin 09/12');
 const nToast = S.L.toasts.length, u8 = txt(sh.getRange(8, 21).getValue());
 editarSimple(8, 48, D(1, 10));
 chk(txt(sh.getRange(8, 21).getValue()) === u8 && sh.getRange(8, 48).getFormula() !== '' && S.L.toasts.length === nToast + 1 && /Terminado/.test(S.L.toasts.slice(-1)[0]), 'tarea Terminado: no cambia y avisa en pantalla');
 editarSimple(fNueva + 2, 50, D(1, 11));
-chk(sh.getRange(fNueva + 2, 50).getFormula() !== '' && /Primero digita la fecha inicio|anterior/.test(S.L.toasts.slice(-1)[0]), 'fin anterior al inicio o sin inicio: se rechaza con aviso');
+chk(sh.getRange(fNueva + 2, 50).getFormula() !== '' && /anterior/.test(S.L.toasts.slice(-1)[0]), 'fin anterior al inicio: se rechaza con aviso');
+editarSimple(fNueva, 50, '');
+chk(sh.getRange(fNueva, 23).getFormula().startsWith('=IF(OR(U' + fNueva) , 'borrar el fin en el bloque: W vuelve a calcularse sola');
 editarSimple(fNueva, 47, 'x');
 chk(sh.getRange(fNueva, 47).getFormula() !== '' && sh.getRange(fNueva, 14).getValue() === 'Recepción de material', 'descripción: se restaura');
 const rgMulti = sh.getRange(fNueva + 3, 49, 2, 1); rgMulti.setValues([[2], [1]]); S.tz.onEdit({ range: rgMulti, source: S.L });

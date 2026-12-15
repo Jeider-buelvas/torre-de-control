@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.5.1 · 15-12-2026)
+//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.5.2 · 15-12-2026)
 //  Mismo archivo en 4 proyectos: Producción V2 Bogotá, Producción V2 Barranquilla,
 //  Galvanizado y Logística. No cambia nada de lo que ya existe en esos archivos.
 //
@@ -17,6 +17,8 @@
 //    digita Galvanizado. Semáforos de recepción y de entrega.
 //  LOGÍSTICA: columnas nuevas con las 4 fechas y el avance de la entrega de Galvanizado
 //    (todas de sincronización, protegidas con aviso).
+//  v1.5.2 (15-12-2026): la fecha fin digitada en el bloque va DIRECTO a FECHA_FIN_TAREA_REAL (W), como si se
+//    digitara ahí (la fórmula de esa fila se reemplaza por el valor). Si se borra, W vuelve a su fórmula.
 //  v1.5.1 (15-12-2026): GESTIÓN OPERATIVA · se digita inicio, duración y FIN (la fecha fin calcula la duración
 //    en días hábiles para que W siga siendo fórmula). Lo digitado pasa al momento a U / V con onEdit de la propia
 //    plantilla (no depende de activadores), con la regla de fechas protegidas (Terminado con fin real).
@@ -42,7 +44,7 @@
 //  Siempre se ESCRIBEN valores (no se suman): repetir la sincronización da el mismo resultado.
 // ════════════════════════════════════════════════════════════════════════════
 var TRAZ = {
-  VERSION: '1.5.1',
+  VERSION: '1.5.2',
   IDS: {
     PROD_BOGOTA:       '1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',
     PROD_BARRANQUILLA: '1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',
@@ -84,11 +86,11 @@ var TRAZ = {
     ['DESCRIPCION_TAREAS_LOGISTICA', 'DESCRIPCION_TAREAS', 'A'],
     ['FECHA_INICIO_REAL_LOGISTICA', 'FECHA_INICIO_TAREA_REAL', 'E'],
     ['DURACION_DIAS_REAL_LOGISTICA', 'DURACION_DIAS_TAREAS_REAL', 'E'],
-    ['FECHA_FIN_REAL_LOGISTICA', 'FECHA_FIN_TAREA_REAL', 'E']   // v1.5.1: se digita (calcula la duración)
+    ['FECHA_FIN_REAL_LOGISTICA', 'FECHA_FIN_TAREA_REAL', 'E']   // v1.5.2: se digita y va a W
   ],
   OPER_TITULO: 'GESTIÓN OPERATIVA DE LOGÍSTICA ▸',
   OPER_DESPUES: '%_ENTREGA_GALVANIZADO',
-  OPER_MARCA: 'OPER formato v1.5.1',
+  OPER_MARCA: 'OPER formato v1.5.2',
   OPER_PROTECCION: 'GESTIÓN OPERATIVA: columna automática (no se digita)',
   ENC_OPER: '#4a2a6b', COLOR_EDIT: '#fff2cc', COLOR_INFO: '#eeeeee',
   TOL: 0.0005,
@@ -689,7 +691,7 @@ function trazFechaOk_(v) { return v instanceof Date && !isNaN(v) && v.getFullYea
 
 /**
  * v1.5.1 — Pasa lo digitado en el bloque a la columna original y vuelve a poner el espejo.
- *   inicio → U · duración → V · fin → V (días hábiles entre U y el fin, para que W siga siendo fórmula).
+ *   inicio → U · duración → V · fin → W (v1.5.2; si se borra, W vuelve a su fórmula).
  * Regla de fechas protegidas (como la Maestra): tarea en Terminado con fecha fin real → no cambia.
  * Devuelve '' si pasó o el motivo por el que no se aplicó.
  */
@@ -717,17 +719,19 @@ function trazAplicarOperativa_(sh, cc, r, enc, valor) {
     if (vacio) { if (!dV.getFormula()) dV.setValue(''); } else dV.setValue(valor);
     espejo(); return '';
   }
-  // FECHA_FIN_REAL_LOGISTICA
-  if (vacio) { espejo(); return 'Para borrar el fin real, borra la duración.'; }
+  // FECHA_FIN_REAL_LOGISTICA → W (v1.5.2)
+  var dW = sh.getRange(r, cW);
+  if (vacio) {                                     // vuelve el cálculo automático de W
+    var u = trazColLetra_(cU) + r, v = trazColLetra_(cV) + r;
+    dW.setFormula(trazFx_(sh, '=IF(OR(' + u + '="",' + v + '=0),"",WORKDAY.INTL(' + u + ',' + v + '-1,1,DIAS_FESTIVOS!$A$3:$A$20))'));
+    espejo(); return '';
+  }
   if (!trazFechaOk_(valor)) { espejo(); return 'Escribe una fecha (dd/mm/aaaa).'; }
   var ini = sh.getRange(r, cU).getValue();
-  if (!trazFechaOk_(ini)) { espejo(); return 'Primero digita la fecha inicio real: la fecha fin se calcula desde ella.'; }
-  var dias = trazDiasHabiles_(ini, valor, trazFestivos_(sh.getParent()));
-  if (dias < 1) { espejo(); return 'La fecha fin no puede ser anterior a la fecha inicio (o no hay días hábiles entre ellas).'; }
-  dV.setValue(dias);
+  if (trazFechaOk_(ini) && valor < new Date(ini.getFullYear(), ini.getMonth(), ini.getDate())) { espejo(); return 'La fecha fin no puede ser anterior a la fecha inicio.'; }
+  dW.setValue(valor).setNumberFormat('dd/mm/yyyy');
   espejo();
-  var dow = valor.getDay();
-  return (dow === 0 || dow === 6) ? 'Listo: ' + dias + ' día(s) hábil(es). El fin cae en fin de semana, así que queda en el último día hábil.' : '';
+  return '';
 }
 
 /** v1.5.1 — Lo llama onEdit de la plantilla de Logística. Rápido: sale si la edición no es en el bloque. */
@@ -806,7 +810,7 @@ function trazFormatoOperativa_(sh, cc, nF) {
       .setHorizontalAlignment(j === 0 ? 'left' : 'center');
     if (/^FECHA_/.test(d[0])) rg.setNumberFormat('dd/mm/yyyy'); else if (/^DURACION_/.test(d[0])) rg.setNumberFormat('0');
     sh.getRange(TRAZ.FILA_ENC, c0 + j).setNote(d[2] === 'E'
-      ? 'Se digita aquí. Pasa al momento a ' + (d[0] === 'FECHA_FIN_REAL_LOGISTICA' ? 'DURACION_DIAS_TAREAS_REAL (días hábiles desde el inicio; la fecha fin se sigue calculando)' : d[1]) +
+      ? 'Se digita aquí. Pasa al momento a ' + d[1] + (d[0] === 'FECHA_FIN_REAL_LOGISTICA' ? ' (si se borra, vuelve a calcularse sola)' : '') +
         '. Si la tarea está Terminado, las fechas están protegidas.'
       : 'Automática: muestra ' + d[1] + ' de la misma fila. No se digita.');
   });

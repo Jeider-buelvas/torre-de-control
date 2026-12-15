@@ -1,4 +1,6 @@
-// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.15
+// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.16
+// v4.16 — GESTIÓN OPERATIVA: la fecha fin digitada en el bloque va directo a FECHA_FIN_TAREA_REAL (como si se
+//         digitara ahí); si se borra, vuelve su fórmula. Reemplaza la conversión a duración de v4.15.
 // v4.15 — GESTIÓN OPERATIVA: la fecha fin real del bloque también se digita; se convierte en la duración real
 //         (días hábiles desde el inicio, sin festivos) para que FECHA_FIN_TAREA_REAL siga siendo fórmula.
 // v4.14 — GESTIÓN OPERATIVA DE LOGÍSTICA (14-12-2026): Logística puede digitar FECHA_INICIO_REAL_LOGISTICA y
@@ -1476,7 +1478,7 @@ var COLS_OPERATIVA = {
   DESC: ['DESCRIPCION_TAREAS_LOGISTICA', ''],
   INI:  ['FECHA_INICIO_REAL_LOGISTICA',  'INI_REAL'],
   DUR:  ['DURACION_DIAS_REAL_LOGISTICA', 'DUR_REAL'],
-  FIN:  ['FECHA_FIN_REAL_LOGISTICA',     'DUR_REAL']   // v4.15: el fin digitado se vuelve duración
+  FIN:  ['FECHA_FIN_REAL_LOGISTICA',     'FIN_REAL']   // v4.16: el fin digitado va a W
 };
 var ORIGEN_OPERATIVA = { DESC: 'TAREA', INI: 'INI_REAL', DUR: 'DUR_REAL', FIN: 'FIN_REAL' };
 
@@ -1530,19 +1532,7 @@ function _editarOperativa(sh, cols, oper, tocOper, r0, rN, ids, base, area, usua
         return;
       }
       var kk = oper[k].campo, campo = CAMPOS_VIGILADOS[kk], destino = sh.getRange(r, cols[kk]);
-      var ant = destino.getValue(), esFecha = (kk === 'INI_REAL'), finDigitado = null;
-      if (k === 'FIN') {                                           // v4.15: fin → duración en días hábiles
-        var ini = sh.getRange(r, cols.INI_REAL).getValue(), motivoFin = '';
-        if (nuevo === '' || !_esFechaValida(nuevo)) motivoFin = 'Se espera una fecha fin.';
-        else if (!_esFechaValida(ini)) motivoFin = 'Primero hay que digitar la fecha inicio real.';
-        else { finDigitado = nuevo; nuevo = _diasHabilesOperativa(ini, nuevo, sh.getParent()); if (nuevo < 1) motivoFin = 'La fecha fin es anterior a la fecha inicio.'; }
-        if (motivoFin) {
-          espejo();
-          eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, 'Fecha fin real (gestión operativa)', '', finDigitado || nuevo, 'Intento bloqueado',
-            motivoFin + ' Se restauró.', _a1(r, oper[k].col), false, planta));
-          return;
-        }
-      }
+      var ant = destino.getValue(), esFecha = (kk === 'INI_REAL' || kk === 'FIN_REAL'), finDigitado = null;
       var valido = nuevo === '' || (esFecha ? _esFechaValida(nuevo) : (typeof nuevo === 'number' && nuevo >= 0));
       if (!valido) {
         espejo();
@@ -1560,7 +1550,10 @@ function _editarOperativa(sh, cols, oper, tocOper, r0, rN, ids, base, area, usua
           _a1(r, oper[k].col), true, planta));
         return;
       }
-      if (nuevo === '') { if (!destino.getFormula()) destino.setValue(''); }
+      if (nuevo === '' && kk === 'FIN_REAL') {                    // v4.16: W vuelve a su fórmula
+        var u = _a1(r, cols.INI_REAL), v = _a1(r, cols.DUR_REAL), f0 = String(destino.getFormula() || ''), sp = (f0.indexOf(',') >= 0 && f0.indexOf(';') < 0) ? ',' : ';';
+        destino.setFormula('=IF(OR(' + u + '=""' + sp + v + '=0)' + sp + '""' + sp + 'WORKDAY.INTL(' + u + sp + v + '-1' + sp + '1' + sp + 'DIAS_FESTIVOS!$A$3:$A$20))');
+      } else if (nuevo === '') { if (!destino.getFormula()) destino.setValue(''); }
       else { destino.setValue(nuevo); if (esFecha) destino.setNumberFormat('dd/mm/yyyy'); }
       espejo();
       eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, campo.nombre, ant, nuevo,

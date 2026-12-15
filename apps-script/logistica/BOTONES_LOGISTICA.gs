@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════
-//  PLANTILLA LOGÍSTICA — menú 🔗 Trazabilidad (v1.3.1 · 15-12-2026: lo digitado en GESTIÓN OPERATIVA pasa al momento a U / V)
+//  PLANTILLA LOGÍSTICA — menú 🔗 Trazabilidad (v1.3.2 · 15-12-2026: lo digitado en GESTIÓN OPERATIVA pasa al momento a U / V / W)
 //  v1.3 · 14-12-2026: bloque GESTIÓN OPERATIVA DE LOGÍSTICA
 //  v1.2 · 09-12-2026: Fase 1 — fechas sin desfase, fin = último día planeado, % contra kg emitidos
 //  Usa TRAZABILIDAD.gs (mismo archivo que en Producción y Galvanizado).
@@ -66,8 +66,8 @@ function ayudaTrazabilidadLogistica() {
     'Se actualiza sola cada hora; el botón la actualiza al momento. Cada subestructura y cada planta tienen sus propios datos.\n\n' +
     '🗂 GESTIÓN OPERATIVA DE LOGÍSTICA (al final del bloque):\n• Descripción: automática (gris).\n' +
     '• Fecha inicio real, duración y fecha fin real: se digitan aquí (amarillo) y pasan al momento a las columnas originales ' +
-    '(FECHA_INICIO_TAREA_REAL y DURACION_DIAS_TAREAS_REAL). Si digitas la fecha fin, se calcula la duración en días hábiles ' +
-    'desde el inicio y FECHA_FIN_TAREA_REAL se sigue calculando sola.\n' +
+    '(FECHA_INICIO_TAREA_REAL, DURACION_DIAS_TAREAS_REAL y FECHA_FIN_TAREA_REAL). Si borras la fecha fin, ' +
+    'FECHA_FIN_TAREA_REAL vuelve a calcularse sola con el inicio y la duración.\n' +
     '• Si la tarea está Terminado, las fechas siguen protegidas igual que en las columnas originales.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
