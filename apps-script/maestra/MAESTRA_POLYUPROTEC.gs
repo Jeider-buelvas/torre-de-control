@@ -1,4 +1,10 @@
-// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.13
+// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.14
+// v4.14 — GESTIÓN OPERATIVA DE LOGÍSTICA (14-12-2026): Logística puede digitar FECHA_INICIO_REAL_LOGISTICA y
+//         DURACION_DIAS_REAL_LOGISTICA (bloque al final de su Cronograma, espejo de U y V). La protección
+//         (_alEditarArea) lo trata como una edición de FECHA_INICIO_TAREA_REAL / DURACION_DIAS_TAREAS_REAL:
+//         mismas reglas (Terminado = protegido, salvo autorizados), pasa el valor a la columna original,
+//         queda en HISTORIAL_CAMBIOS y en la línea base, y vuelve a poner el espejo. Lo digitado en las
+//         columnas automáticas del bloque (descripción y fin) se revierte. Nada más cambia.
 // v4.13 — Estado manual solo en Compras: en las áreas por kg un cambio manual de ESTADO
 //   que no sea «Reproceso» ni coincida con los kg se revierte y queda como «Intento bloqueado».
 // v4.12 — «En pausa» pasa a llamarse «En Proceso»: los contadores por estado cuentan «En Proceso»
@@ -1386,7 +1392,9 @@ function _alEditarArea(e) {
   if (r1 + nr - 1 < FILA_INI_AREA) return;
   var cols = _columnasArea(sh);
   var tocados = Object.keys(CAMPOS_VIGILADOS).filter(function(k) { return cols[k] && cols[k] >= c1 && cols[k] < c1 + nc; });
-  if (!tocados.length) return;
+  var oper = _columnasOperativas(sh, cols);                                                     // v4.14
+  var tocOper = oper ? Object.keys(oper).filter(function(k) { return oper[k].col >= c1 && oper[k].col < c1 + nc; }) : [];
+  if (!tocados.length && !tocOper.length) return;
 
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (er) {}
@@ -1404,6 +1412,7 @@ function _alEditarArea(e) {
     var base = _leerLineaBase(ssM);
     var eventos = [], cambiosBase = [];
     SpreadsheetApp.flush();
+    if (tocOper.length) _editarOperativa(sh, cols, oper, tocOper, r0, rN, ids, base, area, usuario, correo, autorizado, eventos, cambiosBase);   // v4.14
 
     for (var r = r0; r <= rN; r++) {
       var it = ids[r - FILA_INI_AREA];
@@ -1456,6 +1465,88 @@ function _alEditarArea(e) {
     if (eventos.length) _escribirHistorial(ssM, eventos);
   } finally {
     try { lock.releaseLock(); } catch (er) {}
+  }
+}
+
+// v4.14 — GESTIÓN OPERATIVA DE LOGÍSTICA ─────────────────────────────────────────
+// Columnas del bloque: [encabezado, campo vigilado que refleja (o '' si es automática)]
+var COLS_OPERATIVA = {
+  DESC: ['DESCRIPCION_TAREAS_LOGISTICA', ''],
+  INI:  ['FECHA_INICIO_REAL_LOGISTICA',  'INI_REAL'],
+  DUR:  ['DURACION_DIAS_REAL_LOGISTICA', 'DUR_REAL'],
+  FIN:  ['FECHA_FIN_REAL_LOGISTICA',     '']
+};
+var ORIGEN_OPERATIVA = { DESC: 'TAREA', INI: 'INI_REAL', DUR: 'DUR_REAL', FIN: 'FIN_REAL' };
+
+/** {DESC|INI|DUR|FIN: {col, campo}} si el Cronograma tiene el bloque completo; si no, null (otras áreas). */
+function _columnasOperativas(sh, cols) {
+  var enc = sh.getRange(FILA_ENC_AREA, 1, 1, sh.getLastColumn()).getDisplayValues()[0], vistos = {};
+  enc.forEach(function(h, i) { var n = _normEnc(h); if (n && vistos[n] === undefined) vistos[n] = i + 1; });
+  var out = {};
+  for (var k in COLS_OPERATIVA) {
+    var c = vistos[_normEnc(COLS_OPERATIVA[k][0])];
+    if (!c || !cols[ORIGEN_OPERATIVA[k]]) return null;
+    out[k] = { col: c, campo: COLS_OPERATIVA[k][1] };
+  }
+  return out;
+}
+/** Fórmula espejo de la columna original en la misma fila, con el separador del archivo. */
+function _fxEspejoOperativa(sh, cols, k, r) {
+  var f = String(sh.getRange(r, cols.FIN_REAL).getFormula() || ''), sep = (f.indexOf(';') >= 0 || f.indexOf(',') < 0) ? ';' : ',';
+  var a = _a1(r, cols[ORIGEN_OPERATIVA[k]]);
+  return '=IF(' + a + '=""' + sep + '""' + sep + a + ')';
+}
+
+/**
+ * Lo digitado en el bloque se trata como una edición de la columna original: mismas reglas, historial y
+ * línea base. Al final la celda del bloque vuelve a ser el espejo (no queda un dato duplicado).
+ */
+function _editarOperativa(sh, cols, oper, tocOper, r0, rN, ids, base, area, usuario, correo, autorizado, eventos, cambiosBase) {
+  for (var r = r0; r <= rN; r++) {
+    var it = ids[r - FILA_INI_AREA];
+    tocOper.forEach(function(k) {
+      var celda = sh.getRange(r, oper[k].col);
+      if (celda.getFormula()) return;                              // sin cambio (sigue el espejo) o pegaron una fórmula
+      var nuevo = celda.getValue();
+      var espejo = function() { celda.setFormula(_fxEspejoOperativa(sh, cols, k, r)); };
+      if (!it || !it.op || !it.tarea) { celda.setValue(''); return; }   // fila sin tarea: no se guarda nada
+      var planta = _plantaFila(area, it.sede), b = base[it.clave];
+      if (!oper[k].campo) {                                        // descripción o fin: automáticas
+        espejo();
+        eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea,
+          k === 'DESC' ? 'Descripción (gestión operativa)' : 'Fecha fin real (gestión operativa)', '', nuevo, 'Intento bloqueado',
+          'Columna automática del bloque GESTIÓN OPERATIVA: se digita solo la fecha inicio y la duración. Se restauró.',
+          _a1(r, oper[k].col), false, planta));
+        return;
+      }
+      var kk = oper[k].campo, campo = CAMPOS_VIGILADOS[kk], destino = sh.getRange(r, cols[kk]);
+      var ant = destino.getValue(), esFecha = (kk === 'INI_REAL');
+      var valido = nuevo === '' || (esFecha ? _esFechaValida(nuevo) : (typeof nuevo === 'number' && nuevo >= 0));
+      if (!valido) {
+        espejo();
+        eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, campo.nombre, ant, nuevo, 'Intento bloqueado',
+          'Valor no válido en GESTIÓN OPERATIVA (' + (esFecha ? 'se espera una fecha' : 'se espera un número de días') + '). Se restauró.',
+          _a1(r, oper[k].col), false, planta));
+        return;
+      }
+      if (_txtValor(ant) === _txtValor(nuevo)) { espejo(); return; }
+      var protegido = _bloqueada(b);
+      if (protegido && !autorizado) {
+        espejo();
+        eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, campo.nombre, ant, nuevo, 'Intento bloqueado',
+          'La tarea está Terminado: su fecha fin real es línea base. Digitado en GESTIÓN OPERATIVA; la columna original no cambió.',
+          _a1(r, oper[k].col), true, planta));
+        return;
+      }
+      if (nuevo === '') { if (!destino.getFormula()) destino.setValue(''); }
+      else { destino.setValue(nuevo); if (esFecha) destino.setNumberFormat('dd/mm/yyyy'); }
+      espejo();
+      eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, campo.nombre, ant, nuevo,
+        protegido ? 'Cambio autorizado' : 'Cambio permitido',
+        (protegido ? 'Usuario autorizado para corregir fechas protegidas. ' : '') + 'Digitado en GESTIÓN OPERATIVA DE LOGÍSTICA (' + _a1(r, oper[k].col) + ').',
+        _a1(r, cols[kk]), campo.notificar || protegido, planta));
+      cambiosBase.push(r);
+    });
   }
 }
 

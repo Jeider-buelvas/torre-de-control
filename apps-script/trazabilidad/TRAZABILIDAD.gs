@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.4 · 09-12-2026)
+//  TRAZABILIDAD — Producción → Galvanizado → Logística   (v1.5 · 14-12-2026)
 //  Mismo archivo en 4 proyectos: Producción V2 Bogotá, Producción V2 Barranquilla,
 //  Galvanizado y Logística. No cambia nada de lo que ya existe en esos archivos.
 //
@@ -17,6 +17,13 @@
 //    digita Galvanizado. Semáforos de recepción y de entrega.
 //  LOGÍSTICA: columnas nuevas con las 4 fechas y el avance de la entrega de Galvanizado
 //    (todas de sincronización, protegidas con aviso).
+//  v1.5 (14-12-2026): LOGÍSTICA · bloque «GESTIÓN OPERATIVA DE LOGÍSTICA» después de la trazabilidad de
+//    Galvanizado: DESCRIPCION_TAREAS_LOGISTICA, FECHA_INICIO_REAL_LOGISTICA, DURACION_DIAS_REAL_LOGISTICA y
+//    FECHA_FIN_REAL_LOGISTICA. Cada celda es un ESPEJO (fórmula) de N, U, V y W de su misma fila: no es una
+//    segunda base de datos. Inicio y duración se pueden digitar ahí: la protección de la Maestra (la misma que
+//    vigila U, V y W) pasa el valor a U o V, aplica las reglas de fechas protegidas, lo anota en el historial y
+//    vuelve a poner el espejo. Descripción y fin real son automáticas. La sincronización llena el espejo en las
+//    O.P. nuevas y nunca borra un valor digitado que la Maestra aún no haya pasado (lo informa).
 //  v1.4 (09-12-2026, Fase 1 de la reunión):
 //    R1 · las fechas se escriben al mediodía: los archivos están en hora de Los Ángeles y los scripts
 //         en la de Bogotá, y una fecha a medianoche se veía un día antes (4125: 24/11 en vez de 25/11).
@@ -30,7 +37,7 @@
 //  Siempre se ESCRIBEN valores (no se suman): repetir la sincronización da el mismo resultado.
 // ════════════════════════════════════════════════════════════════════════════
 var TRAZ = {
-  VERSION: '1.4',
+  VERSION: '1.5',
   IDS: {
     PROD_BOGOTA:       '1g-xblOWHioFZbxpwlFZFHb60Hwa85q5X3jRSHHYk_X8',
     PROD_BARRANQUILLA: '1hjd1v3L7rfJhK3Nu5LsRXoN5WTNnoigepwZis0Gh0Mc',
@@ -67,6 +74,18 @@ var TRAZ = {
     ['KG_ENTREGADOS_POR_GALVANIZADO', 'S'],
     ['%_ENTREGA_GALVANIZADO', 'S']
   ],
+  // v1.5 · GESTIÓN OPERATIVA DE LOGÍSTICA: [encabezado, columna original que refleja, 'E' editable | 'A' automática]
+  OPER: [
+    ['DESCRIPCION_TAREAS_LOGISTICA', 'DESCRIPCION_TAREAS', 'A'],
+    ['FECHA_INICIO_REAL_LOGISTICA', 'FECHA_INICIO_TAREA_REAL', 'E'],
+    ['DURACION_DIAS_REAL_LOGISTICA', 'DURACION_DIAS_TAREAS_REAL', 'E'],
+    ['FECHA_FIN_REAL_LOGISTICA', 'FECHA_FIN_TAREA_REAL', 'A']
+  ],
+  OPER_TITULO: 'GESTIÓN OPERATIVA DE LOGÍSTICA ▸',
+  OPER_DESPUES: '%_ENTREGA_GALVANIZADO',
+  OPER_MARCA: 'OPER formato v1.5',
+  OPER_PROTECCION: 'GESTIÓN OPERATIVA: columna automática (no se digita)',
+  ENC_OPER: '#4a2a6b', COLOR_EDIT: '#fff2cc', COLOR_INFO: '#eeeeee',
   TOL: 0.0005,
   TOL_KG: 1,                              // v1.2: el planeado se da por completo si le falta 1 kg o menos (redondeos)
   MARCA_FORMATO: 'TRAZ formato v1.3.1',     // nota en la etiqueta «TRAZABILIDAD ▸»: formato ya aplicado
@@ -567,7 +586,118 @@ function trazLlenarLogistica_(shL, resumen, galv) {
   if (cols['FECHA_FIN_PRODUCCION_PREVISTA']) shL.getRange(TRAZ.FILA_INI, cols['FECHA_FIN_PRODUCCION_PREVISTA'], nF, 1).setNotes(notasFin);
   if (cols['%_RECEPCION_EN_NEGRO']) shL.getRange(TRAZ.FILA_INI, cols['%_RECEPCION_EN_NEGRO'], nF, 1).setNotes(notasR);       // v1.4
   if (cols['%_ENTREGA_GALVANIZADO']) shL.getRange(TRAZ.FILA_INI, cols['%_ENTREGA_GALVANIZADO'], nF, 1).setNotes(notasE);     // v1.4
+  try { res.oper = trazLlenarOperativa_(shL); } catch (e) { res.oper = { error: e.message }; }   // v1.5: espejo de N, U, V y W
   return res;
+}
+
+// ───────────────────── LOGÍSTICA · GESTIÓN OPERATIVA (v1.5) ─────────────────────
+/** Columnas del bloque y de las originales que reflejan: {oper:{enc:col}, fuente:{enc:col}} o null si falta alguna. */
+function trazColsOperativa_(sh) {
+  var enc = trazEncabezados_(sh), oper = {}, fuente = {}, ok = true;
+  TRAZ.OPER.forEach(function(d) {
+    oper[d[0]] = enc[trazNorm_(d[0])]; fuente[d[0]] = enc[trazNorm_(d[1])];
+    if (!oper[d[0]] || !fuente[d[0]]) ok = false;
+  });
+  return ok ? { oper: oper, fuente: fuente } : null;
+}
+/** Cuántas columnas del bloque operativo faltan (0 = completo; TRAZ.OPER.length = no existe). */
+function trazOperativaFaltantes_(sh) { return trazColumnasFaltantes_(sh, TRAZ.OPER).length; }
+
+/**
+ * Inserta el bloque GESTIÓN OPERATIVA DE LOGÍSTICA después de %_ENTREGA_GALVANIZADO (solo con el botón).
+ * No toca ninguna columna existente: el calendario se corre a la derecha, como con la trazabilidad.
+ */
+function trazPrepararOperativa_(sh) {
+  var falt = trazOperativaFaltantes_(sh);
+  if (!falt) return trazColsOperativa_(sh);
+  if (falt < TRAZ.OPER.length) throw new Error('El bloque GESTIÓN OPERATIVA está incompleto: revísalo antes de completarlo.');
+  var enc = trazEncabezados_(sh), despues = enc[trazNorm_(TRAZ.OPER_DESPUES)];
+  if (!despues) throw new Error('Primero hay que preparar la trazabilidad (falta ' + TRAZ.OPER_DESPUES + ').');
+  var n = TRAZ.OPER.length, c0 = despues + 1, filas = sh.getMaxRows() - TRAZ.FILA_INI + 1;
+  sh.insertColumnsAfter(despues, n);
+  sh.getRange(TRAZ.FILA_ENC - 2, c0, 2, n).clearContent().clearNote();
+  sh.getRange(TRAZ.FILA_INI, c0, filas, n).breakApart().clearContent().clearDataValidations().clearNote().setBackground(null);
+  sh.getRange(TRAZ.FILA_ENC, c0, 1, n).setValues([TRAZ.OPER.map(function(d) { return d[0]; })])
+    .setFontWeight('bold').setWrap(true).setVerticalAlignment('middle').setHorizontalAlignment('center');
+  sh.getRange(TRAZ.FILA_ENC - 1, c0).setValue(TRAZ.OPER_TITULO).setFontWeight('bold').setFontColor(TRAZ.ENC_OPER);
+  TRAZ.OPER.forEach(function(d, j) {
+    var col = c0 + j, rg = sh.getRange(TRAZ.FILA_INI, col, filas, 1);
+    sh.getRange(TRAZ.FILA_ENC, col).setNote(d[2] === 'E'
+      ? 'Se digita aquí (o en la columna original). Pasa sola a ' + d[1] + ' con las mismas reglas de fechas protegidas e historial.'
+      : 'Automática: muestra ' + d[1] + ' de la misma fila. No se digita.');
+    if (/^FECHA_/.test(d[0])) rg.setNumberFormat('dd/mm/yyyy');
+    else if (/^DURACION_/.test(d[0])) rg.setNumberFormat('0');
+    if (d[0] === 'FECHA_INICIO_REAL_LOGISTICA')
+      rg.setDataValidation(SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(false).setHelpText('Fecha inicio real (dd/mm/aaaa)').build());
+    else if (d[0] === 'DURACION_DIAS_REAL_LOGISTICA')
+      rg.setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('Duración real en días').build());
+    else { try { rg.protect().setWarningOnly(true).setDescription(TRAZ.OPER_PROTECCION); } catch (e) {} }
+  });
+  sh.setColumnWidth(c0, 170); sh.setColumnWidths(c0 + 1, n - 1, 120);
+  return trazColsOperativa_(sh);
+}
+
+/** Fórmula espejo de la columna original (misma fila). */
+function trazFxEspejo_(sh, colFuente, fila) {
+  var a = trazColLetra_(colFuente) + fila;
+  return trazFx_(sh, '=IF(' + a + '="","",' + a + ')');
+}
+
+/**
+ * Llena el espejo en cada fila con tarea. Nunca borra un valor digitado en inicio/duración que la Maestra
+ * todavía no pasó a U/V (lo cuenta en pendientes). Las filas sin tarea quedan vacías.
+ * Devuelve {filas, escritas, pendientes:[A1]} o null si el bloque no existe.
+ */
+function trazLlenarOperativa_(sh) {
+  var cc = trazColsOperativa_(sh); if (!cc) return null;
+  var last = sh.getLastRow(), res = { filas: 0, escritas: 0, pendientes: [] };
+  if (last < TRAZ.FILA_INI) return res;
+  var nF = last - TRAZ.FILA_INI + 1, cTarea = cc.fuente['DESCRIPCION_TAREAS_LOGISTICA'];
+  var tareas = sh.getRange(TRAZ.FILA_INI, cTarea, nF, 1).getValues();
+  TRAZ.OPER.forEach(function(d) {
+    var col = cc.oper[d[0]], rg = sh.getRange(TRAZ.FILA_INI, col, nF, 1), fx = rg.getFormulas(), val = rg.getValues();
+    var nuevo = [], cambio = false;
+    for (var i = 0; i < nF; i++) {
+      var fila = TRAZ.FILA_INI + i, hay = String(tareas[i][0]).trim() !== '';
+      var quiero = hay ? trazFxEspejo_(sh, cc.fuente[d[0]], fila) : '';
+      var actual = fx[i][0];
+      if (!actual && val[i][0] !== '' && val[i][0] !== null && d[2] === 'E' && hay) {   // digitado y aún no pasado por la Maestra
+        nuevo.push([val[i][0]]); res.pendientes.push(trazColLetra_(col) + fila); continue;
+      }
+      if (actual === quiero && (quiero || val[i][0] === '')) { nuevo.push([quiero || '']); continue; }
+      nuevo.push([quiero]); cambio = true; res.escritas++;
+    }
+    if (cambio) rg.setValues(nuevo);
+  });
+  res.filas = tareas.filter(function(t) { return String(t[0]).trim() !== ''; }).length;
+  try { trazFormatoOperativa_(sh, cc, nF); } catch (e) {}
+  return res;
+}
+
+/** Colores, formatos y bordes del bloque (encabezado morado, editables en amarillo, automáticas en gris). */
+function trazFormatoOperativa_(sh, cc, nF) {
+  var c0 = cc.oper[TRAZ.OPER[0][0]], n = TRAZ.OPER.length, etiqueta = sh.getRange(TRAZ.FILA_ENC - 1, c0);
+  var marca = TRAZ.OPER_MARCA + ' · ' + nF;
+  if (etiqueta.getNote() === marca) return false;
+  sh.getRange(TRAZ.FILA_ENC, c0, 1, n).setBackground(TRAZ.ENC_OPER).setFontColor(TRAZ.ENC_LETRA).setFontWeight('bold');
+  TRAZ.OPER.forEach(function(d, j) {
+    var rg = sh.getRange(TRAZ.FILA_INI, c0 + j, nF, 1);
+    rg.setBackground(d[2] === 'E' ? TRAZ.COLOR_EDIT : TRAZ.COLOR_INFO).setVerticalAlignment('middle')
+      .setHorizontalAlignment(j === 0 ? 'left' : 'center');
+    if (/^FECHA_/.test(d[0])) rg.setNumberFormat('dd/mm/yyyy'); else if (/^DURACION_/.test(d[0])) rg.setNumberFormat('0');
+  });
+  var negro = '#000000', B = SpreadsheetApp.BorderStyle;
+  sh.getRange(TRAZ.FILA_ENC, c0, 1, n).setBorder(true, true, true, true, true, null, negro, B.SOLID);
+  var enc = trazEncabezados_(sh), cPeso = enc['PESO_KG_SUBESTRUCTURA'] || 12;
+  var bloques = sh.getRange(TRAZ.FILA_INI, cPeso, nF, 1).getMergedRanges().filter(function(r) { return r.getRow() >= TRAZ.FILA_INI; })
+    .map(function(r) { return trazColLetra_(c0) + r.getRow() + ':' + trazColLetra_(c0 + n - 1) + (r.getRow() + r.getNumRows() - 1); });
+  if (bloques.length) {
+    var lista = sh.getRangeList(bloques);
+    lista.setBorder(null, null, null, null, true, true, negro, B.SOLID);
+    lista.setBorder(true, true, true, true, null, null, negro, B.SOLID_MEDIUM);
+  }
+  etiqueta.setNote(marca);
+  return true;
 }
 
 // ───────────────────── corrida completa (la llama Producción) ─────────────────────

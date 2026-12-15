@@ -155,7 +155,7 @@ const PV=produccion('BARRANQUILLA',planBAQ,entBAQ),PN=produccion('BARRANQUILLA',
 {const g1=area(IDS.G,'g1',['Recepción Material','Galvanizado'],SUBS),l1=area(IDS.L,'l1',['Recepción de material','Embalaje','Cargue'],SUBS),g2=area(IDS.G,'g2',['Recepción Material','Galvanizado'],SUBS),l2=area(IDS.L,'l2',['Recepción de material','Embalaje','Cargue'],SUBS);
  correrProduccion(PV,'BARRANQUILLA',P49,TRAZ_OLD,{[IDS.BAQ]:PV,[IDS.G]:g1,[IDS.L]:l1});correrProduccion(PN,'BARRANQUILLA',P49,TRAZ_SRC,{[IDS.BAQ]:PN,[IDS.G]:g2,[IDS.L]:l2});
  ok(foto(PV.getSheetByName('Cronograma'))===foto(PN.getSheetByName('Cronograma'))&&foto(PV.getSheetByName('NOVIEMBRE 2026'))===foto(PN.getSheetByName('NOVIEMBRE 2026')),'Producción: su Cronograma y sus hojas mensuales quedan idénticos con la versión anterior y la nueva (solo cambia lo que reciben Galvanizado y Logística)');}
-const encs=sh=>{const o=[];for(let c=37;c<=47;c++)o.push(sh.getRange(5,c).getValue());return o.join('|');};
+const encs=sh=>{const o=[];for(let c=37;c<=46;c++)o.push(sh.getRange(5,c).getValue());return o.join('|');};   // v1.5: en Logística el botón agrega después el bloque GESTIÓN OPERATIVA (prueba aparte)
 ok(encs(N.sg)===encs(V.sg)&&encs(N.sl)===encs(V.sl),'Mismas columnas y en el mismo orden en Galvanizado y Logística');
 ok(v(N.sg,8,43)==='05/12/2026'&&v(N.sg,8,45)===3700,'Lo que digita Galvanizado no se toca');
 const comb=sh=>sh.merges.filter(m=>m.c>=38&&m.c<=46).length;ok(comb(N.sg)===comb(V.sg)&&comb(N.sl)===comb(V.sl),'Celdas combinadas, bordes y formato del bloque: igual que antes');
