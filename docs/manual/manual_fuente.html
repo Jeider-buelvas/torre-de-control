@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.14 · Macro Comercial v14.16 · Producción V2 v4.10 (archivos Bogotá y Barranquilla) · Trazabilidad v1.5 · App web 30/11/2026</td>
+<td>Maestra v4.15 · Macro Comercial v14.16 · Producción V2 v4.10 (archivos Bogotá y Barranquilla) · Trazabilidad v1.5.1 · App web 30/11/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -178,7 +178,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>15/12/2026</td>
 <td>v3.3</td>
-<td>Logística: bloque GESTIÓN OPERATIVA DE LOGÍSTICA después de la trazabilidad de Galvanizado (descripción, fecha inicio real, duración real y fecha fin real). Muestra las columnas originales N, U, V y W de cada fila. La fecha inicio y la duración se pueden digitar ahí: la protección de la Maestra (v4.14) las pasa a U y V con las mismas reglas de fechas protegidas y las anota en el historial. Trazabilidad v1.5, Logística v1.3 (6.6)</td>
+<td>Logística: bloque GESTIÓN OPERATIVA DE LOGÍSTICA después de la trazabilidad de Galvanizado (descripción, fecha inicio real, duración real y fecha fin real). Muestra las columnas originales N, U, V y W de cada fila. La fecha inicio y la duración se pueden digitar ahí: la protección de la Maestra (v4.14) las pasa a U y V con las mismas reglas de fechas protegidas y las anota en el historial. Ajuste del mismo día: también se digita la fecha fin; lo digitado pasa al momento (activador de la propia plantilla); bordes y colores del bloque. Trazabilidad v1.5.1, Logística v1.3.1, Maestra v4.15 (6.6)</td>
 </tr>
 <tr>
 <td>11/12/2026</td>
@@ -368,7 +368,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>TORRE_CONTROL_MAESTRA_POLYUPROTEC</td>
 <td>Google Sheets + Apps Script + Web App</td>
-<td>v4.14</td>
+<td>v4.15</td>
 <td>Importa todas las áreas (Producción de las dos plantas), consolida en LOOKER_MAESTRA, calcula indicadores, vigila cambios (incluido el estado manual en las áreas por kg), guarda el historial, las Tareas de la O.P., las O.P. finalizadas y la capacidad de las áreas, entrega los datos a la App</td>
 </tr>
 <tr>
@@ -1101,7 +1101,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </tbody>
 </table>
-<p><strong>Gestión operativa de Logística (v1.5).</strong> Después de esas columnas está el bloque <strong>GESTIÓN OPERATIVA DE LOGÍSTICA</strong>: DESCRIPCION_TAREAS_LOGISTICA y FECHA_FIN_REAL_LOGISTICA (grises, automáticas) y FECHA_INICIO_REAL_LOGISTICA y DURACION_DIAS_REAL_LOGISTICA (amarillas, se digitan). Cada celda muestra la columna original de su misma fila (N, U, V, W): no es una copia aparte. Lo que se digita en inicio o duración pasa en unos segundos a FECHA_INICIO_TAREA_REAL o DURACION_DIAS_TAREAS_REAL, con las mismas reglas de fechas protegidas (Terminado) y el mismo historial; la fecha fin se sigue calculando sola. En una O.P. nueva el bloque se llena con la sincronización (cada hora o el botón). Se agrega una sola vez con 🔗 Trazabilidad → 🔄 Sincronizar fechas de Galvanizado.</p>
+<p><strong>Gestión operativa de Logística (v1.5).</strong> Después de esas columnas está el bloque <strong>GESTIÓN OPERATIVA DE LOGÍSTICA</strong>: DESCRIPCION_TAREAS_LOGISTICA (gris, automática) y FECHA_INICIO_REAL_LOGISTICA, DURACION_DIAS_REAL_LOGISTICA y FECHA_FIN_REAL_LOGISTICA (amarillas, se digitan). Cada celda muestra la columna original de su misma fila (N, U, V, W): no es una copia aparte. Lo que se digita pasa al momento a la columna original: el inicio a FECHA_INICIO_TAREA_REAL, la duración a DURACION_DIAS_TAREAS_REAL y la fecha fin se convierte en la duración (días hábiles desde el inicio, sin festivos), así FECHA_FIN_TAREA_REAL sigue siendo fórmula. Si la tarea está Terminado con fecha fin real, no cambia y sale un aviso en pantalla (v1.5.1). En una O.P. nueva el bloque se llena con la sincronización (cada hora o el botón). Se agrega una sola vez con 🔗 Trazabilidad → 🔄 Sincronizar fechas de Galvanizado.</p>
 <ul>
 <li><strong>Semáforo:</strong> 🔴 0 % (sin recepción o sin entrega) · 🟡 parcial · 🟢 completo. Si llega más de lo esperado se conserva el valor real y la celda muestra un aviso.</li>
 <li><strong>Fechas previstas vs. reales:</strong> las fechas de Producción que se envían son las de su <em>planeación</em>; no son las fechas reales de fabricación ni las de entrega en negro.</li>
@@ -1627,7 +1627,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Maestra (API, semáforo, protección, historial, Tareas de la O.P., cambio de número)</td>
 <td>MAESTRA_POLYUPROTEC</td>
-<td>v4.14</td>
+<td>v4.15</td>
 </tr>
 <tr>
 <td>Producción V2 (mismo código en Bogotá y Barranquilla)</td>
@@ -1637,7 +1637,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Trazabilidad (mismo archivo en Producción Bogotá y Barranquilla, Galvanizado y Logística)</td>
 <td>TRAZABILIDAD</td>
-<td>v1.5</td>
+<td>v1.5.1</td>
 </tr>
 <tr>
 <td>App web</td>
@@ -2121,7 +2121,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tbody>
 <tr>
 <td>A</td>
-<td>Código fuente: MACRO_COMERCIAL v14.16, MAESTRA_POLYUPROTEC v4.14, PRODUCCION_V2 v4.10, TRAZABILIDAD v1.5</td>
+<td>Código fuente: MACRO_COMERCIAL v14.16, MAESTRA_POLYUPROTEC v4.15, PRODUCCION_V2 v4.10, TRAZABILIDAD v1.5.1</td>
 </tr>
 <tr>
 <td>B</td>
