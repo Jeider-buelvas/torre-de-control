@@ -1,5 +1,5 @@
 'use strict';
-// Prueba · GESTIÓN OPERATIVA DE LOGÍSTICA (Trazabilidad v1.5 + Botones Logística v1.3 + Maestra v4.14)
+// Prueba · GESTIÓN OPERATIVA DE LOGÍSTICA (Trazabilidad v1.5.1 + Botones Logística v1.3.1 + Maestra v4.15)
 // Simulador de Sheets con un evaluador mínimo de las fórmulas que intervienen (espejo, fin real, inicio encadenado).
 const SIM = '/home/claude/sim/gsim_rep.js';
 const { Spreadsheet, entorno, cargar, colLet } = require(SIM);
@@ -13,6 +13,12 @@ const ID_L = '1u4G64iP2NC79BvMoDmGbXuy4RV5TlW00gQ4_HAvodhE', ID_M = '1v55aTL923M
 const tmp = new Spreadsheet('t', { H: { cells: {} } }); const ShP = tmp.getSheets()[0].constructor.prototype;
 const numC = s => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
 const habil = (d, n) => { d = new Date(d); let k = 0; while (k < n) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) k++; } return d; };
+ShP.getProtections = function () { const sh = this; return (global.PROTECCIONES || []).filter(p => p.hoja === sh.name && !p.quitada).map(p => ({ getDescription: () => p.desc, getRange: () => sh.getRange(p.a1.split(':')[0]), remove: () => { p.quitada = true; } })); };
+function reglaCF(sh, a1, nombre) {   // regla de formato condicional con la API de Apps Script
+  const m = a1.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); const rg = sh.getRange(+m[2], numC(m[1]), +m[4] - +m[2] + 1, numC(m[3]) - numC(m[1]) + 1);
+  const mk = rangos => ({ nombre, rangos, getRanges: () => rangos, copy: () => { let r2 = rangos; const b = { setRanges: x => { r2 = x; return b; }, build: () => mk(r2) }; return b; } });
+  return mk([rg]);
+}
 const valOrig = ShP._valor;
 ShP._valor = function (r, c, prof) {
   const x = this.cells.get(r + ',' + c); if (!x || !x.f) return valOrig.call(this, r, c);
@@ -75,8 +81,8 @@ function montar() {
   const env = entorno(files, L, {});
   env.G.LockService.getScriptLock = () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} });
   env.G.PropertiesService.getScriptProperties = () => ({ getProperty: k => (k === 'AREAS_PROTEGIDAS' ? JSON.stringify({ [ID_L]: 'LOGISTICA' }) : null), setProperty() {} });
-  env.G.SpreadsheetApp.flush = () => {};
-  const tz = cargar(TRAZ, env, ['trazPrepararOperativa_', 'trazLlenarOperativa_', 'trazColsOperativa_', 'trazOperativaFaltantes_', 'TRAZ', 'trazLlenarLogistica_'], require('fs').readFileSync(BOT, 'utf8'));
+  env.G.SpreadsheetApp.flush = () => {}; env.G.SpreadsheetApp.ProtectionType = { RANGE: 'RANGE' };
+  const tz = cargar(TRAZ, env, ['trazPrepararOperativa_', 'trazLlenarOperativa_', 'trazColsOperativa_', 'trazOperativaFaltantes_', 'TRAZ', 'trazLlenarLogistica_', 'onEdit'], require('fs').readFileSync(BOT, 'utf8'));
   const ma = cargar(MAE, env, ['_alEditarArea', '_columnasArea', '_identidadFilas', '_actualizarBaseFilas', '_leerLineaBase', 'AUTORIZADOS_FECHAS']);
   return { L, M, sh, env, tz, ma };
 }
@@ -103,11 +109,16 @@ const colsAntes = S.ma._columnasArea(sh);
 console.log('Preparar el bloque (botón de Logística, una sola vez)');
 sh.filtradas = [12, 13, 14];   // filtro activo ocultando filas
 const cc = S.tz.trazPrepararOperativa_(sh);
+sh.cf = [reglaCF(sh, 'AT6:AX400', 'semaforo verde'), reglaCF(sh, 'AY6:BB400', 'calendario')];   // como quedó en el archivo real: el semáforo de AT se extendió al bloque
 chk(cc && cc.oper.DESCRIPCION_TAREAS_LOGISTICA === 47 && cc.oper.FECHA_FIN_REAL_LOGISTICA === 50, 'bloque en AU:AX, justo después de %_ENTREGA_GALVANIZADO (AT)');
 chk(sh.getRange(4, 47).getValue() === 'GESTIÓN OPERATIVA DE LOGÍSTICA ▸', 'título del bloque en la fila 4');
 chk(sh.getRange(4, 51).getFormula() === '' && sh.getRange(4, 51).getValue() instanceof Date && sh.getRange(4, 52).getFormula() === '=AY4+1', 'el calendario se corrió 4 columnas y sus fórmulas siguen bien');
 const r1 = S.tz.trazLlenarOperativa_(sh);
-chk(r1.filas === 12 && r1.pendientes.length === 0, '12 tareas con espejo (3 O.P., 4 subestructuras), también en filas ocultas por el filtro');
+chk(r1.filas === 12 && r1.rechazadas.length === 0 && !r1.errorFormato, '12 tareas con espejo (3 O.P., 4 subestructuras), también en filas ocultas por el filtro');
+chk(sh.cf.length === 2 && sh.cf[0].getRanges().map(g => g.getA1Notation()).join() === 'AT6:AT400' && sh.cf[1].getRanges()[0].getA1Notation() === 'AY6:BB400', 'el semáforo vuelve a aplicar solo a AT (ya no pinta de verde el bloque); el calendario no cambia');
+chk((global.BORDES || []).some(b => b.a1 === 'AU6:AX17') && (global.BORDES || []).some(b => b.a1 === 'AU9:AX11' && b.estilo === 'SOLID_MEDIUM'), 'bloque con bordes (finos por fila y gruesos por subestructura)');
+chk(global.FONDOS.Cronograma['6,48'] === '#fff2cc' && global.FONDOS.Cronograma['6,50'] === '#fff2cc' && global.FONDOS.Cronograma['6,47'] === '#eeeeee', 'inicio, duración y fin en amarillo (se digitan); descripción en gris');
+chk(!(global.PROTECCIONES || []).some(p => p.desc.startsWith('GESTIÓN') && !p.quitada && p.a1.startsWith('AX')), 'fin real sin protección de aviso (ahora se digita)');
 
 console.log('1) O.P. existente con fechas y duraciones');
 chk(txt(sh.getRange(6, 47).getValue()) === 'Recepción de material' && txt(sh.getRange(6, 48).getValue()) === txt(D(4, 9)) && sh.getRange(6, 49).getValue() === 5, '4085: descripción, inicio 4/9 y duración 5 visibles sin digitar nada');
@@ -148,7 +159,8 @@ chk(txt(sh.getRange(6, 21).getValue()) === txt(D(5, 9)) && hist(S).some(h => h[1
 
 console.log('Columnas automáticas y valores no válidos');
 editar(S, 15, 50, D(30, 9)); editar(S, 15, 47, 'otra tarea');
-chk(sh.getRange(15, 50).getFormula() === '=IF(W15="";"";W15)' && sh.getRange(15, 47).getFormula() === '=IF(N15="";"";N15)' && sh.getRange(15, 14).getValue() === 'Recepción de material', 'fin y descripción digitados se restauran; N no cambia');
+chk(sh.getRange(15, 22).getValue() === 19 && txt(sh.getRange(15, 50).getValue()) === txt(D(30, 9)) && sh.getRange(15, 23).getFormula().startsWith('=IF(OR('), 'Maestra: fin digitado 30/09 → duración 19 días hábiles en V15; W sigue siendo fórmula y da 30/09');
+chk(sh.getRange(15, 47).getFormula() === '=IF(N15="";"";N15)' && sh.getRange(15, 14).getValue() === 'Recepción de material', 'descripción digitada se restaura; N no cambia');
 editar(S, 16, 49, 'dos');
 chk(sh.getRange(16, 22).getValue() === 2 && sh.getRange(16, 49).getFormula() === '=IF(V16="";"";V16)', 'duración no numérica: se rechaza');
 editar(S, 30, 48, D(1, 9));
@@ -157,12 +169,11 @@ chk(sh.getRange(30, 48).getValue() === '' && sh.getRange(30, 21).getValue() === 
 console.log('Bogotá y Barranquilla independientes');
 chk(txt(sh.getRange(9, 21).getValue()) === txt(D(1, 7)) && txt(sh.getRange(12, 21).getValue()) === txt(D(8, 7)), 'lo digitado en la 4157 (Barranquilla) no tocó la 4027 (Bogotá)');
 
-console.log('Valor digitado que la Maestra aún no procesó: la sincronización no lo borra');
-sh.getRange(16, 48).setValue(D(20, 9));
+console.log('Digitado que no alcanzó a pasar (como AW6:AW9 en el archivo real): la sincronización lo aplica con las mismas reglas');
+sh.getRange(16, 48).setValue(D(20, 9)); sh.getRange(7, 49).setValue(8);   // fila 16 abierta · fila 7 (4085) Terminado
 let r2 = S.tz.trazLlenarOperativa_(sh);
-chk(txt(sh.getRange(16, 48).getValue()) === txt(D(20, 9)) && r2.pendientes.join() === 'AV16', 'lo conserva y lo informa (AV16)');
-editar(S, 16, 48, D(20, 9));
-chk(txt(sh.getRange(16, 21).getValue()) === txt(D(20, 9)) && sh.getRange(16, 48).getFormula() !== '', 'al procesarse pasa a U16');
+chk(txt(sh.getRange(16, 21).getValue()) === txt(D(20, 9)) && sh.getRange(16, 48).getFormula() !== '', 'fila abierta: pasa a U16');
+chk(sh.getRange(7, 22).getFormula() === '=AF7' && sh.getRange(7, 49).getFormula() === '=IF(V7="";"";V7)' && r2.rechazadas.some(x => /^AW7: .*Terminado/.test(x)), 'fila Terminado: no cambia V7, vuelve el espejo y se informa en el mensaje del botón');
 
 console.log('2) y 9) O.P. nueva desde Comercial y actualización desde Comercial');
 let f = 6; while (String(sh.getRange(f, 14).getValue()).trim()) f++;
@@ -187,7 +198,28 @@ chk(circ === 0, 'el bloque solo mira N/U/V/W de su fila y ninguna columna origin
 const ops = []; for (let r = 6; r <= sh.getLastRow(); r++) if (sh.getRange(r, 2).getValue()) ops.push(String(sh.getRange(r, 2).getValue()));
 chk(new Set(ops).size === ops.length, 'sin O.P. duplicadas');
 
+console.log('Activador simple de la plantilla (onEdit): pasa al momento aunque la protección de la Maestra no esté activa');
+const editarSimple = (r, c, valor) => { const rg = sh.getRange(r, c); rg.setValue(valor); S.tz.onEdit({ range: rg, source: S.L, value: valor }); };
+const fNueva = f;   // 4160 sub 1
+editarSimple(fNueva, 48, D(1, 12));
+chk(txt(sh.getRange(fNueva, 21).getValue()) === txt(D(1, 12)) && sh.getRange(fNueva, 48).getFormula() === '=IF(U' + fNueva + '="";"";U' + fNueva + ')', 'inicio 01/12 → U y vuelve el espejo');
+editarSimple(fNueva, 50, D(4, 12));
+chk(sh.getRange(fNueva, 22).getValue() === 4 && txt(sh.getRange(fNueva, 50).getValue()) === txt(D(4, 12)), 'fin 04/12 → V = 4 días hábiles y W da 04/12');
+editarSimple(fNueva + 1, 49, 3);
+chk(sh.getRange(fNueva + 1, 22).getValue() === 3 && txt(sh.getRange(fNueva + 1, 21).getValue()) === txt(D(7, 12)) && txt(sh.getRange(fNueva + 1, 50).getValue()) === txt(D(9, 12)), 'duración 3 en Embalaje → V; inicio encadenado 07/12 y fin 09/12');
+const nToast = S.L.toasts.length, u8 = txt(sh.getRange(8, 21).getValue());
+editarSimple(8, 48, D(1, 10));
+chk(txt(sh.getRange(8, 21).getValue()) === u8 && sh.getRange(8, 48).getFormula() !== '' && S.L.toasts.length === nToast + 1 && /Terminado/.test(S.L.toasts.slice(-1)[0]), 'tarea Terminado: no cambia y avisa en pantalla');
+editarSimple(fNueva + 2, 50, D(1, 11));
+chk(sh.getRange(fNueva + 2, 50).getFormula() !== '' && /Primero digita la fecha inicio|anterior/.test(S.L.toasts.slice(-1)[0]), 'fin anterior al inicio o sin inicio: se rechaza con aviso');
+editarSimple(fNueva, 47, 'x');
+chk(sh.getRange(fNueva, 47).getFormula() !== '' && sh.getRange(fNueva, 14).getValue() === 'Recepción de material', 'descripción: se restaura');
+const rgMulti = sh.getRange(fNueva + 3, 49, 2, 1); rgMulti.setValues([[2], [1]]); S.tz.onEdit({ range: rgMulti, source: S.L });
+chk(sh.getRange(fNueva + 3, 22).getValue() === 2 && sh.getRange(fNueva + 4, 22).getValue() === 1, 'pegar varias celdas a la vez: cada una pasa a su fila');
+editarSimple(2, 48, 'x'); S.tz.onEdit({ range: sh.getRange(6, 16), source: S.L });
+chk(sh.getRange(2, 48).getValue() === 'x', 'ediciones fuera del bloque o del área de datos no se tocan');
+
 console.log('Repetir la sincronización');
 r2 = S.tz.trazLlenarOperativa_(sh);
-chk(r2.escritas === 0 && r2.pendientes.length === 0, 'repetirla no cambia nada');
+chk(r2.escritas === 0 && r2.rechazadas.length === 0 && r2.aplicadas === 0, 'repetirla no cambia nada');
 console.log('\n→ ' + ok + ' ok / ' + mal + ' fallas');

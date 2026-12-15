@@ -1,4 +1,6 @@
-// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.14
+// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.15
+// v4.15 — GESTIÓN OPERATIVA: la fecha fin real del bloque también se digita; se convierte en la duración real
+//         (días hábiles desde el inicio, sin festivos) para que FECHA_FIN_TAREA_REAL siga siendo fórmula.
 // v4.14 — GESTIÓN OPERATIVA DE LOGÍSTICA (14-12-2026): Logística puede digitar FECHA_INICIO_REAL_LOGISTICA y
 //         DURACION_DIAS_REAL_LOGISTICA (bloque al final de su Cronograma, espejo de U y V). La protección
 //         (_alEditarArea) lo trata como una edición de FECHA_INICIO_TAREA_REAL / DURACION_DIAS_TAREAS_REAL:
@@ -1474,7 +1476,7 @@ var COLS_OPERATIVA = {
   DESC: ['DESCRIPCION_TAREAS_LOGISTICA', ''],
   INI:  ['FECHA_INICIO_REAL_LOGISTICA',  'INI_REAL'],
   DUR:  ['DURACION_DIAS_REAL_LOGISTICA', 'DUR_REAL'],
-  FIN:  ['FECHA_FIN_REAL_LOGISTICA',     '']
+  FIN:  ['FECHA_FIN_REAL_LOGISTICA',     'DUR_REAL']   // v4.15: el fin digitado se vuelve duración
 };
 var ORIGEN_OPERATIVA = { DESC: 'TAREA', INI: 'INI_REAL', DUR: 'DUR_REAL', FIN: 'FIN_REAL' };
 
@@ -1489,6 +1491,14 @@ function _columnasOperativas(sh, cols) {
     out[k] = { col: c, campo: COLS_OPERATIVA[k][1] };
   }
   return out;
+}
+/** v4.15: días hábiles (lun–vie sin DIAS_FESTIVOS!A3:A20 del área) entre ini y fin, ambos incluidos. */
+function _diasHabilesOperativa(ini, fin, ssArea) {
+  var fest = {}, h = ssArea.getSheetByName('DIAS_FESTIVOS');
+  if (h) h.getRange('A3:A20').getValues().forEach(function(x) { if (x[0] instanceof Date) fest[x[0].getFullYear() + '-' + x[0].getMonth() + '-' + x[0].getDate()] = 1; });
+  var d = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate(), 12), f = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate(), 12), n = 0;
+  while (d <= f) { var w = d.getDay(); if (w !== 0 && w !== 6 && !fest[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()]) n++; d.setDate(d.getDate() + 1); }
+  return n;
 }
 /** Fórmula espejo de la columna original en la misma fila, con el separador del archivo. */
 function _fxEspejoOperativa(sh, cols, k, r) {
@@ -1520,7 +1530,19 @@ function _editarOperativa(sh, cols, oper, tocOper, r0, rN, ids, base, area, usua
         return;
       }
       var kk = oper[k].campo, campo = CAMPOS_VIGILADOS[kk], destino = sh.getRange(r, cols[kk]);
-      var ant = destino.getValue(), esFecha = (kk === 'INI_REAL');
+      var ant = destino.getValue(), esFecha = (kk === 'INI_REAL'), finDigitado = null;
+      if (k === 'FIN') {                                           // v4.15: fin → duración en días hábiles
+        var ini = sh.getRange(r, cols.INI_REAL).getValue(), motivoFin = '';
+        if (nuevo === '' || !_esFechaValida(nuevo)) motivoFin = 'Se espera una fecha fin.';
+        else if (!_esFechaValida(ini)) motivoFin = 'Primero hay que digitar la fecha inicio real.';
+        else { finDigitado = nuevo; nuevo = _diasHabilesOperativa(ini, nuevo, sh.getParent()); if (nuevo < 1) motivoFin = 'La fecha fin es anterior a la fecha inicio.'; }
+        if (motivoFin) {
+          espejo();
+          eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, 'Fecha fin real (gestión operativa)', '', finDigitado || nuevo, 'Intento bloqueado',
+            motivoFin + ' Se restauró.', _a1(r, oper[k].col), false, planta));
+          return;
+        }
+      }
       var valido = nuevo === '' || (esFecha ? _esFechaValida(nuevo) : (typeof nuevo === 'number' && nuevo >= 0));
       if (!valido) {
         espejo();
@@ -1543,7 +1565,8 @@ function _editarOperativa(sh, cols, oper, tocOper, r0, rN, ids, base, area, usua
       espejo();
       eventos.push(_evento(usuario, correo, it.op, _areaVisible(area), it.sub, it.tarea, campo.nombre, ant, nuevo,
         protegido ? 'Cambio autorizado' : 'Cambio permitido',
-        (protegido ? 'Usuario autorizado para corregir fechas protegidas. ' : '') + 'Digitado en GESTIÓN OPERATIVA DE LOGÍSTICA (' + _a1(r, oper[k].col) + ').',
+        (protegido ? 'Usuario autorizado para corregir fechas protegidas. ' : '') + 'Digitado en GESTIÓN OPERATIVA DE LOGÍSTICA (' + _a1(r, oper[k].col) + ')' +
+        (finDigitado ? ': fecha fin ' + _txtValor(finDigitado) + ' → ' + nuevo + ' día(s) hábil(es)' : '') + '.',
         _a1(r, cols[kk]), campo.notificar || protegido, planta));
       cambiosBase.push(r);
     });
