@@ -1,4 +1,6 @@
-// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.16
+// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.17
+// v4.17 — PRODUCCIÓN EXTERNA: PRODUCCION_DIARIA agrega al FINAL la columna KG_EXTERNO (fila "PRODUCCIÓN EXTERNA" de
+//         cada bloque de las hojas del mes). KG_REAL sigue siendo la producción interna. doGet: campo "ext".
 // v4.16 — GESTIÓN OPERATIVA: la fecha fin digitada en el bloque va directo a FECHA_FIN_TAREA_REAL (como si se
 //         digitara ahí); si se borra, vuelve su fórmula. Reemplaza la conversión a duración de v4.15.
 // v4.15 — GESTIÓN OPERATIVA: la fecha fin real del bloque también se digita; se convierte en la duración real
@@ -1010,7 +1012,7 @@ function actualizarProduccionDiaria(silencioso) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var id = _idProduccionV2(ss);
   if (!id) throw new Error('No encontré el ID de PRODUCCION_V2 (revisa la hoja PRODUCCION o ID_PRODUCCION_V2).');
-  var filas = [['FECHA','OP','SUB_ID','SUBESTRUCTURA','PROYECTO','CLIENTE','COMERCIAL','LINEA_LOTE','KG_REAL','KG_PLAN','HOJA','PLANTA']];   // v4.6: + PLANTA
+  var filas = [['FECHA','OP','SUB_ID','SUBESTRUCTURA','PROYECTO','CLIENTE','COMERCIAL','LINEA_LOTE','KG_REAL','KG_PLAN','HOJA','PLANTA','KG_EXTERNO']];   // v4.6: + PLANTA · v4.17: + KG_EXTERNO
   var hojasLeidas = 0, avisos = [];
   // v4.6: un archivo por planta (si existe la hoja PRODUCCION_BOGOTA); si uno falla se sigue con el otro
   var plantas = _plantasHojasProduccion(ss), fuentes = [{ id: id, planta: plantas['PRODUCCION'] || '' }];
@@ -1041,11 +1043,17 @@ function actualizarProduccionDiaria(silencioso) {
       var op = mm ? mm[1] : token;
       var subNombre = mm ? resto : '';
       var plan = (i + 1 < fin && /^PLANEADO/i.test(String(data[i + 1][2]).trim())) ? data[i + 1] : null;
+      var ext = null;                                   // v4.17: fila PRODUCCIÓN EXTERNA del mismo bloque
+      for (var k = i + 1; k < fin && k <= i + 6; k++) {
+        var et = String(data[k][2]).trim();
+        if (/^OP\.?\s*\S/i.test(et)) break;
+        if (et.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() === 'PRODUCCION EXTERNA') { ext = data[k]; break; }
+      }
       var proyecto = String(data[i][5] || '').trim() || (mm ? '' : resto);
       for (var d = 0; d < n; d++) {
-        var real = Number(data[i][p + d]) || 0, pl = plan ? (Number(plan[p + d]) || 0) : 0;
-        if (!real && !pl) continue;
-        filas.push([fila2[p + d], op, token, subNombre, proyecto, data[i][3], data[i][4], data[i][1], real, pl, sh.getName(), fu.planta]);
+        var real = Number(data[i][p + d]) || 0, pl = plan ? (Number(plan[p + d]) || 0) : 0, ex = ext ? (Number(ext[p + d]) || 0) : 0;
+        if (!real && !pl && !ex) continue;
+        filas.push([fila2[p + d], op, token, subNombre, proyecto, data[i][3], data[i][4], data[i][1], real, pl, sh.getName(), fu.planta, ex]);
       }
     }
   });
@@ -1058,6 +1066,7 @@ function actualizarProduccionDiaria(silencioso) {
   if (filas.length > 1) {
     dest.getRange(2, 1, filas.length - 1, 1).setNumberFormat('dd/mm/yyyy');
     dest.getRange(2, 9, filas.length - 1, 2).setNumberFormat('#,##0.00');
+    dest.getRange(2, 13, filas.length - 1, 1).setNumberFormat('#,##0.00');   // v4.17
   }
   dest.setFrozenRows(1);
 
@@ -1080,7 +1089,8 @@ function getDatosProduccion() {
       sub: String(r[3] || '').trim(), proyecto: String(r[4] || '').trim(), cliente: String(r[5] || '').trim(),
       comercial: String(r[6] || '').trim(), linea: String(r[7] || '').trim(),
       real: Number(r[8]) || 0, plan: Number(r[9]) || 0,
-      planta: String(r[11] || '').trim()   // v4.6
+      planta: String(r[11] || '').trim(),   // v4.6
+      ext: Number(r[12]) || 0               // v4.17: kg de producción externa
     });
   }
   return out;

@@ -117,7 +117,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 <tr>
 <td>Componentes</td>
-<td>Maestra v4.16 · Macro Comercial v14.16 · Producción V2 v4.10 (archivos Bogotá y Barranquilla) · Trazabilidad v1.5.2 · App web 30/11/2026</td>
+<td>Maestra v4.17 · Macro Comercial v14.16 · Producción V2 v4.11 (archivos Bogotá y Barranquilla) · Trazabilidad v1.5.2 · App web 16/12/2026</td>
 </tr>
 <tr>
 <td>Responsable técnico</td>
@@ -175,6 +175,11 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>16/12/2026</td>
+<td>v3.3</td>
+<td>Producción externa: fila PRODUCCIÓN EXTERNA en cada bloque y columna PRODUCCION EXTERNA en las hojas del mes; «Kg Fabricados» = interna + externa; Maestra con KG_EXTERNO; la App (Producción diaria) muestra kg internos, externos, % externo y pendientes, con barras apiladas. Producción V2 v4.11, Maestra v4.17 (4.x)</td>
+</tr>
 <tr>
 <td>15/12/2026</td>
 <td>v3.3</td>
@@ -362,13 +367,13 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>PLANTILLA_LOOKER_PRODUCCION_V2 (Barranquilla) y PLANTILLA_LOOKER_PRODUCCION_V2_BOGOTA</td>
 <td>Google Sheets + Apps Script</td>
-<td>v4.10</td>
-<td>Un archivo por planta: cronograma de Producción y hojas mensuales con kg fabricados y kg entregados en negro por día; sincroniza las dos tareas al cronograma</td>
+<td>v4.11</td>
+<td>Un archivo por planta: cronograma de Producción y hojas mensuales con kg fabricados (internos y por producción externa) y kg entregados en negro por día; sincroniza las dos tareas al cronograma</td>
 </tr>
 <tr>
 <td>TORRE_CONTROL_MAESTRA_POLYUPROTEC</td>
 <td>Google Sheets + Apps Script + Web App</td>
-<td>v4.16</td>
+<td>v4.17</td>
 <td>Importa todas las áreas (Producción de las dos plantas), consolida en LOOKER_MAESTRA, calcula indicadores, vigila cambios (incluido el estado manual en las áreas por kg), guarda el historial, las Tareas de la O.P., las O.P. finalizadas y la capacidad de las áreas, entrega los datos a la App</td>
 </tr>
 <tr>
@@ -975,6 +980,10 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <td>Se calcula sola</td>
 </tr>
 <tr>
+<td>PRODUCCIÓN EXTERNA</td>
+<td>Kg fabricados ese día por proveedores externos (fila celeste). No suma en el TOTAL REAL (que es la producción de la planta); su acumulado sale en la columna PRODUCCION EXTERNA y PENDIENTE = peso − interna − externa. En el resumen: TOTAL PRODUCCIÓN EXTERNA y TOTAL INTERNA + EXTERNA (la diferencia, % desviación, acumulado, proyección y semanas usan interna + externa). «Kg Fabricados» del Cronograma suma las dos</td>
+</tr>
+<tr>
 <td>ENTREGA MATERIAL EN NEGRO</td>
 <td>Kg entregados en negro ese día. No suma en el TOTAL REAL del día; tiene su propio TOTAL ENTREGA</td>
 </tr>
@@ -1012,6 +1021,10 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>➕ Agregar fila ENTREGA MATERIAL EN NEGRO a las OP programadas</td>
 <td>Agrega la fila nueva a los bloques que no la tienen (una sola vez)</td>
+</tr>
+<tr>
+<td>➕ Agregar PRODUCCIÓN EXTERNA (columna y fila) a las hojas del mes</td>
+<td>Agrega la columna PRODUCCION EXTERNA y la fila PRODUCCIÓN EXTERNA a todos los bloques (una vez; se puede repetir sin duplicar). No cambia ningún kg, guarda copia oculta «RESPALDO_EXTERNA · MES» y respeta el filtro</td>
 </tr>
 <tr>
 <td>🏭 Planta de este archivo…</td>
@@ -1627,12 +1640,12 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tr>
 <td>Maestra (API, semáforo, protección, historial, Tareas de la O.P., cambio de número)</td>
 <td>MAESTRA_POLYUPROTEC</td>
-<td>v4.16</td>
+<td>v4.17</td>
 </tr>
 <tr>
 <td>Producción V2 (mismo código en Bogotá y Barranquilla)</td>
 <td>PRODUCCION_V2</td>
-<td>v4.10</td>
+<td>v4.11</td>
 </tr>
 <tr>
 <td>Trazabilidad (mismo archivo en Producción Bogotá y Barranquilla, Galvanizado y Logística)</td>
@@ -2121,7 +2134,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center
 <tbody>
 <tr>
 <td>A</td>
-<td>Código fuente: MACRO_COMERCIAL v14.16, MAESTRA_POLYUPROTEC v4.16, PRODUCCION_V2 v4.10, TRAZABILIDAD v1.5.2</td>
+<td>Código fuente: MACRO_COMERCIAL v14.16, MAESTRA_POLYUPROTEC v4.17, PRODUCCION_V2 v4.11, TRAZABILIDAD v1.5.2</td>
 </tr>
 <tr>
 <td>B</td>

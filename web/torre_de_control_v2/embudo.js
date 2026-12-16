@@ -410,7 +410,7 @@ function vKilos(M){
   // Kg Fabricados reales de la semana (Producción diaria), con los mismos filtros. Entrega en negro no se suma.
   var real={};(state.produccion||[]).forEach(function(r){var f=parseD(r.fecha);if(!f||f<d||f>fin)return;if(!registroEnPlanta(r.planta,r.op))return;
     if(currentOP!=='all'&&String(r.op)!==currentOP)return;var o=opPorNumero(r.op);if(currentComercial!=='all'&&(!o||comercialOP(o)!==currentComercial))return;
-    if(M.F.cli&&(!o||o.cliente!==M.F.cli))return;var pl=normPlanta(r.planta)||'—';real[pl]=(real[pl]||0)+cN(r.real);});
+    if(M.F.cli&&(!o||o.cliente!==M.F.cli))return;var pl=normPlanta(r.planta)||'—';real[pl]=(real[pl]||0)+cN(r.real)+cN(r.ext);});
   h+='<div class="table-wrap"><table><thead><tr><th>Área</th><th>Kg programados</th><th>O.P. involucradas</th><th>Capacidad semanal</th><th>Utilización</th><th>Indicador</th></tr></thead><tbody>';
   var filas=C.filas.filter(function(f){return C.m[f+'#'+w];}),tot=0;
   if(!filas.length)h+='<tr><td colspan="6" class="empty">Sin carga programada esta semana con los filtros actuales.</td></tr>';

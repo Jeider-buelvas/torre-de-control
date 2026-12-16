@@ -130,8 +130,8 @@ window.hisDetalle=function(op){
   // producción: Kg Fabricados y Entrega en negro por separado (no se mezclan)
   var fab=0,neg=0,kgSub={};f.tareas.forEach(function(t){if(String(t.area).toUpperCase()!=='PRODUCCION')return;var k=t.subEstructura+'|'+t.tarea;if(kgSub[k])return;kgSub[k]=1;
     if(/fabricad/i.test(t.tarea||''))fab+=cN(t.kgAvance);else if(/negro/i.test(t.tarea||''))neg+=cN(t.kgAvance);});
-  var diario=(state.produccion||[]).filter(function(r){return String(r.op)===f.op;}),real=diario.reduce(function(s,r){return s+cN(r.real);},0);
-  h+='<div class="his-sec">Producción</div><div class="his-res"><div>Kg Fabricados (cronograma)<b>'+kgF(fab)+'</b></div><div>Entrega en negro (cronograma)<b>'+kgF(neg)+'</b></div><div>Kg reales en Producción diaria<b>'+kgF(real)+'</b></div></div>';
+  var diario=(state.produccion||[]).filter(function(r){return String(r.op)===f.op;}),real=diario.reduce(function(s,r){return s+cN(r.real)+cN(r.ext);},0);
+  h+='<div class="his-sec">Producción</div><div class="his-res"><div>Kg Fabricados (cronograma)<b>'+kgF(fab)+'</b></div><div>Entrega en negro (cronograma)<b>'+kgF(neg)+'</b></div><div>Kg reales en Producción diaria (interna + externa)<b>'+kgF(real)+'</b></div></div>';
   // Tareas de la O.P. (compromisos y observaciones)
   var bit=(state.bitacora||[]).filter(function(b){return String(b.op)===f.op;});
   h+='<div class="his-sec">Tareas de la O.P. ('+bit.length+')</div>'+(bit.length?'<table><thead><tr><th>Tipo</th><th>Descripción</th><th>Responsable</th><th>Estado</th><th>Cierre</th></tr></thead><tbody>'+

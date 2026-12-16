@@ -1,5 +1,18 @@
-// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.10 (fusionada)
+// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.11 (fusionada)
 //
+// v4.11 — PRODUCCIÓN EXTERNA (kg fabricados por proveedores externos):
+//  - Cada bloque de O.P tiene una fila "PRODUCCIÓN EXTERNA" debajo de DIFERENCIA (antes de ENTREGA MATERIAL
+//    EN NEGRO) para registrar por día los kg fabricados afuera, y la hoja del mes tiene la columna
+//    "PRODUCCION EXTERNA" entre REPORTE A LA FECHA y PENDIENTE con su acumulado (fórmula).
+//  - REPORTE A LA FECHA sigue siendo solo la producción interna. PENDIENTE = peso − interna − externa.
+//    DIFERENCIA de cada O.P no cambia (interna − planeado: el planeado es solo interno).
+//  - Resumen del mes: TOTAL REAL INF. PRODUCCION sigue siendo la interna; se agregan TOTAL PRODUCCIÓN EXTERNA y
+//    TOTAL PRODUCCIÓN INTERNA + EXTERNA. Diferencia, % desviación, acumulado, proyección y semanas usan interna + externa.
+//  - Sincronizar diario: "Kg Fabricados" = interna + externa (todas las hojas del mes, sin duplicar).
+//    "Entrega en negro" sigue saliendo solo de su fila. La trazabilidad no cambia.
+//  - Menú "➕ Agregar PRODUCCIÓN EXTERNA (columna y fila) a las hojas del mes": una vez, sin tocar los kg ya
+//    registrados; se puede repetir sin duplicar. Guarda respaldo de cada hoja y respeta el filtro.
+//  - La entrega en negro se busca en todo el bloque (antes solo hasta 3 filas debajo de la O.P).
 // v4.10 — TRAZABILIDAD: KG EMITIDOS A FABRICACION (columna H de las hojas mensuales) por subestructura, sin duplicar
 //         entre meses: primer mes + solo lo emitido nuevo después (H del mes − lo que quedó emitido sin fabricar el mes anterior).
 // v4.9 — TRAZABILIDAD Producción → Galvanizado → Logística (archivo Trazabilidad.gs): al sincronizar
@@ -145,7 +158,8 @@ const CONFIG = {
     noHabil: '#efefef',
     resumen: '#fff2cc',
     semana: '#d9d9d9',
-    entrega: '#e2efda'              // v4.4: fila ENTREGA MATERIAL EN NEGRO
+    entrega: '#e2efda',             // v4.4: fila ENTREGA MATERIAL EN NEGRO
+    externa: '#ddebf7'              // v4.11: fila y columna PRODUCCIÓN EXTERNA
   }
 };
 
@@ -153,19 +167,30 @@ const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO',
   'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
 
 const ENCABEZADOS_BASE = ['', 'PROYECTO', 'CLIENTE', 'COMERCIAL', 'DESCRIPCION',
-  'PESO KILOS PLANEADOS', 'KG EMITIDOS A FABRICACION', 'REPORTE A LA FECHA', 'PENDIENTE'];
+  'PESO KILOS PLANEADOS', 'KG EMITIDOS A FABRICACION', 'REPORTE A LA FECHA', 'PRODUCCION EXTERNA', 'PENDIENTE'];   // v4.11
 const ENCABEZADOS_EXTRA = ['PESO REAL GALVANIZADO', 'PESO REAL PINTADO', 'SOLDADORES',
   'AUXILIARES', 'OPERARIOS', 'Presupuesto APU mensual', 'Días de fabricación', '',
   'Presupuesto MO de ejecución'];
 
 // Columnas fijas (1 = A)
 const COL = { LINEA: 2, PROYECTO: 3, CLIENTE: 4, COMERCIAL: 5, DESCRIPCION: 6,
-  PESO: 7, EMITIDOS: 8, REPORTE: 9, PENDIENTE: 10 };
+  PESO: 7, EMITIDOS: 8, REPORTE: 9, EXTERNA: 10, PENDIENTE: 11 };   // v4.11: EXTERNA (antes PENDIENTE era la 10)
 
 const ETQ_TOTAL_REAL = 'TOTAL REAL INF. PRODUCCION';
 const ETQ_ENTREGA = 'ENTREGA MATERIAL EN NEGRO';               // v4.4: 4.ª fila de cada bloque de O.P
 const ETQ_TOTAL_ENTREGA = 'TOTAL ENTREGA MATERIAL EN NEGRO';   // v4.4: total propio (no suma al TOTAL REAL)
 const FILA_TOTAL_ENTREGA = 11;                                 // v4.4: fila libre del resumen (s + 11)
+const ETQ_EXTERNA = 'PRODUCCIÓN EXTERNA';                      // v4.11: fila de cada bloque (no empieza por "OP": no entra al TOTAL REAL)
+const ENC_EXTERNA = 'PRODUCCION EXTERNA';                      // v4.11: encabezado de la columna (fila 2)
+const ETQ_TOTAL_EXTERNA = 'TOTAL PRODUCCIÓN EXTERNA';          // v4.11: resumen (s + 13)
+const ETQ_TOTAL_INT_EXT = 'TOTAL PRODUCCIÓN INTERNA + EXTERNA';  // v4.11: resumen (s + 14)
+const FILA_TOTAL_EXTERNA = 13, FILA_TOTAL_INT_EXT = 14;
+/** v4.11: compara rótulos sin tildes ni mayúsculas. */
+function etq_(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase(); }
+function esEtq_(v, etiqueta) { return etq_(v) === etq_(etiqueta); }
+function esOP_(v) { return /^\s*OP\.?\s*\S/i.test(String(v == null ? '' : v)); }
+/** v4.11: la hoja ya tiene la columna PRODUCCION EXTERNA. */
+function tieneColExterna_(sh) { return esEtq_(sh.getRange(2, COL.EXTERNA).getValue(), ENC_EXTERNA); }
 
 // ------------------------------------------------------------
 //  MENÚ
@@ -180,6 +205,7 @@ function onOpen() {
     .addItem('⚙️ Configurar formulario (Año y campos)', 'configurarFormulario')
     .addItem('🧹 Borrar de los meses las OP que no vienen de comercial', 'limpiarOPsSinComercial')
     .addItem('➕ Agregar fila ENTREGA MATERIAL EN NEGRO a las OP programadas', 'agregarFilaEntregaExistentes')   // v4.4
+    .addItem('➕ Agregar PRODUCCIÓN EXTERNA (columna y fila) a las hojas del mes', 'agregarProduccionExternaExistentes')   // v4.11
     .addSeparator()
     .addItem('⭐ Marcar / quitar prioridad de la O.P seleccionada', 'marcarPrioridad')   // v4.6
     .addItem('↕️ Ordenar las O.P de este mes', 'ordenarMesActivo')                        // v4.6
@@ -418,7 +444,9 @@ function mostrarAyuda() {
     '  REAL SEMANA / PLANEADO SEMANA / CUMPLIMIENTO queda fijo al final.\n' +
     '• Una O.P no se repite dos veces en el mismo mes.\n' +
     '• Kg fabricados del día: fila "OP …". Kg entregados en negro: fila "' + ETQ_ENTREGA + '"\n' +
-    '  (no se suman al TOTAL REAL; tienen su propio total abajo).',
+    '  (no se suman al TOTAL REAL; tienen su propio total abajo).\n' +
+    '• Kg fabricados por proveedores externos: fila "' + ETQ_EXTERNA + '" (v4.11). Su acumulado sale en la columna\n' +
+    '  PRODUCCION EXTERNA; PENDIENTE = peso − interna − externa. "Kg Fabricados" del Cronograma suma las dos.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -584,7 +612,7 @@ function construirHojaMes_(ss, anio, mes) {
   sh.setColumnWidth(COL.CLIENTE, 200);
   sh.setColumnWidth(COL.COMERCIAL, 150);
   sh.setColumnWidth(COL.DESCRIPCION, 240);
-  sh.setColumnWidths(COL.PESO, 4 + lay.extras, 115);
+  sh.setColumnWidths(COL.PESO, COL.PENDIENTE - COL.PESO + 1 + lay.extras, 115);   // v4.11: + PRODUCCION EXTERNA
   sh.setColumnWidths(lay.primerDia, lay.dias, 78);
   sh.setColumnWidth(lay.colTotal, 100);
   sh.setColumnWidth(lay.colEtiqueta, 115);
@@ -700,6 +728,8 @@ function escribirResumen_(sh, lay, sep) {
   sh.getRange(s + R.RSEM, COL.PESO, 3, 1).setNumberFormat('#,##0');
   sh.getRange(s + R.CODIGO, lay.ultimoDia).setFontSize(8).setFontColor('#666666');
   escribirTotalEntrega_(sh, lay, s);   // v4.4
+  sh.getRange(2, COL.EXTERNA).setBackground(CONFIG.COLOR.externa);   // v4.11
+  escribirTotalesExterna_(sh, lay, s);  // v4.11
 }
 
 // ------------------------------------------------------------
@@ -722,6 +752,7 @@ function existeOP_(sh, op) {
 }
 
 function agregarOP_(sh, f) {
+  if (!tieneColExterna_(sh)) migrarHojaExterna_(sh);   // v4.11: una hoja sin migrar se completa (columna + filas) antes de escribir
   const lay = layoutDeHoja_(sh);
   const sep = filaResumen_(sh) - 1;    // fila en blanco antes del resumen
   const r = filaDestino_(sh, f, sep);  // v4.6: en su lugar según prioridad, Línea/Lote y O.P (antes: siempre al final)
@@ -754,7 +785,7 @@ function agregarOP_(sh, f) {
   put(2, lay.colEtiqueta, 'Diferencia');
 
   const rg = sh.getRange(r, c0, 3, ancho);
-  rg.breakApart().clearFormat().setValues(M);
+  separarCombinadas_(rg); rg.clearFormat().setValues(M);   // v4.11
   sh.setRowHeights(r, 3, 21);
 
   // Fondos: LINEA en naranja, días no hábiles en gris
@@ -782,6 +813,7 @@ function agregarOP_(sh, f) {
   tabla.setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
 
   insertarFilaEntrega_(sh, lay, r);   // v4.4: 4.ª fila ENTREGA MATERIAL EN NEGRO
+  insertarFilaExterna_(sh, lay, r);   // v4.11: fila PRODUCCIÓN EXTERNA (queda antes de ENTREGA)
 
   // Asegura que los totales del resumen sigan cubriendo todas las O.P
   escribirTotales_(sh, lay);
@@ -799,6 +831,7 @@ function escribirTotales_(sh, lay) {
   }
   sh.getRange(s, COL.PESO, 2, real.length).setValues([real, plan]);
   escribirTotalEntrega_(sh, lay, s);   // v4.4
+  if (tieneColExterna_(sh)) escribirTotalesExterna_(sh, lay, s);   // v4.11
 }
 
 // ============================================================
@@ -806,8 +839,10 @@ function escribirTotales_(sh, lay) {
 // ============================================================
 /** Inserta y llena la fila ENTREGA MATERIAL EN NEGRO debajo de DIFERENCIA (bloque que empieza en r). */
 function insertarFilaEntrega_(sh, lay, r) {
-  const e = r + 3, L = letra_, D1 = L(lay.primerDia), DN = L(lay.ultimoDia);
-  sh.insertRowsAfter(r + 2, 1);
+  const k = esEtq_(sh.getRange(r + 3, COL.PROYECTO).getValue(), ETQ_EXTERNA) ? 4 : 3;   // v4.11: va después de PRODUCCIÓN EXTERNA
+  const e = r + k, L = letra_, D1 = L(lay.primerDia), DN = L(lay.ultimoDia);
+  separarCombinadas_(sh.getRange(r, COL.LINEA, k, 1));   // v4.11: LÍNEA se combina otra vez abajo
+  sh.insertRowsAfter(r + k - 1, 1);
   const c0 = COL.LINEA, ancho = lay.colEtiqueta - c0 + 1;
   const fila = new Array(ancho).fill('');
   const put = function (col, v) { fila[col - c0] = v; };
@@ -817,7 +852,8 @@ function insertarFilaEntrega_(sh, lay, r) {
   put(lay.colTotal, '=SUM(' + D1 + e + ':' + DN + e + ')');
   put(lay.colEtiqueta, 'Total Entrega en negro');
   const rg = sh.getRange(e, c0, 1, ancho);
-  rg.breakApart().clearFormat().setValues([fila]);
+  separarCombinadas_(rg);   // v4.11
+  rg.clearFormat().setValues([fila]);
   sh.setRowHeight(e, 21);
   const bg = new Array(ancho).fill('#ffffff');
   bg[0] = CONFIG.COLOR.linea;
@@ -828,10 +864,11 @@ function insertarFilaEntrega_(sh, lay, r) {
   sh.getRange(e, COL.PESO, 1, lay.colTotal - COL.PESO + 1)
     .setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center');
   sh.getRange(e, lay.colEtiqueta).setFontColor('#666666').setFontSize(9);
-  // LINEA combinada en las 4 filas y bordes del bloque completo
-  const lin = sh.getRange(r, COL.LINEA, 4, 1);
-  lin.breakApart(); lin.merge().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontSize(9);
-  const tabla = sh.getRange(r, COL.LINEA, 4, lay.colTotal - COL.LINEA + 1);
+  // LINEA combinada en todo el bloque y bordes del bloque completo
+  const nB = k + 1;   // v4.11: 4 o 5 filas
+  const lin = sh.getRange(r, COL.LINEA, nB, 1);
+  separarCombinadas_(lin); lin.merge().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontSize(9);
+  const tabla = sh.getRange(r, COL.LINEA, nB, lay.colTotal - COL.LINEA + 1);
   tabla.setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
   tabla.setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
 }
@@ -881,9 +918,10 @@ function agregarFilaEntregaExistentes() {
       for (let i = n - 1; i >= 0; i--) {                    // de abajo hacia arriba: las filas de arriba no se corren
         if (!/^OP\.?\s*\S/.test(v[i])) continue;
         if (v[i + 1] !== 'PLANEADO' || v[i + 2] !== 'DIFERENCIA') continue;
-        if (v[i + 3] === ETQ_ENTREGA && i + 3 < n) continue;  // ya la tiene
+        const j = esEtq_(v[i + 3], ETQ_EXTERNA) ? i + 4 : i + 3;   // v4.11: la ENTREGA puede estar después de PRODUCCIÓN EXTERNA
+        if (v[j] === ETQ_ENTREGA && j < n) continue;  // ya la tiene
         // rótulo suelto en la fila separadora (sin datos): se quita y se crea la fila completa
-        if (v[i + 3] === ETQ_ENTREGA && i + 3 === n) sh.getRange(sep, COL.PROYECTO).clearContent();
+        if (v[j] === ETQ_ENTREGA && j === n) sh.getRange(sep, COL.PROYECTO).clearContent();
         insertarFilaEntrega_(sh, lay, CONFIG.FILA_INICIO + i);
         agregadas++;
       }
@@ -899,6 +937,243 @@ function agregarFilaEntregaExistentes() {
   Logger.log(msg);
   if (ui) ui.alert(msg);
   return total;
+}
+
+// ============================================================
+//  v4.11 — PRODUCCIÓN EXTERNA (fila por bloque + columna con el acumulado)
+// ============================================================
+/**
+ * Inserta la columna PRODUCCION EXTERNA entre REPORTE A LA FECHA y PENDIENTE (una vez por hoja).
+ * Todas las fórmulas existentes se corren solas (Sheets ajusta las referencias). Devuelve true si la insertó.
+ */
+function agregarColumnaExterna_(sh) {
+  if (tieneColExterna_(sh)) return false;
+  const encI = sh.getRange(2, COL.REPORTE).getValue(), encJ = sh.getRange(2, COL.REPORTE + 1).getValue();
+  if (!esEtq_(encI, 'REPORTE A LA FECHA') || !esEtq_(encJ, 'PENDIENTE'))
+    throw new Error('La hoja "' + sh.getName() + '" no tiene REPORTE A LA FECHA y PENDIENTE en I y J: no se modificó.');
+  const frozen = sh.getFrozenColumns();
+  sh.insertColumnsAfter(COL.REPORTE, 1);
+  if (frozen >= COL.REPORTE + 1 && sh.getFrozenColumns() === frozen) sh.setFrozenColumns(frozen + 1);
+  sh.getRange(2, COL.REPORTE).copyTo(sh.getRange(2, COL.EXTERNA), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  sh.getRange(2, COL.EXTERNA).setValue(ENC_EXTERNA).setBackground(CONFIG.COLOR.externa);
+  sh.setColumnWidth(COL.EXTERNA, sh.getColumnWidth(COL.REPORTE) || 115);
+  // Rótulos de semana del resumen (I:J combinadas): al insertar quedaron I:K → se dejan otra vez en I:J
+  try {
+    const s = filaResumen_(sh);
+    for (let f = 7; f <= 10; f++) {
+      const rg = sh.getRange(s + f, COL.REPORTE, 1, 3);
+      if (!String(rg.getCell(1, 1).getValue()).trim()) continue;
+      separarCombinadas_(rg);
+      sh.getRange(s + f, COL.REPORTE, 1, 2).merge();
+    }
+  } catch (e) {}
+  return true;
+}
+
+/** v4.11: separa COMPLETAS las celdas combinadas que tocan un rango (Sheets no deja separar solo una parte). */
+function separarCombinadas_(rg) { rg.getMergedRanges().forEach(function (m) { m.breakApart(); }); }
+
+/** Filas del bloque que empieza en r (hasta la siguiente O.P o la fila separadora). */
+function filasBloque_(sh, r) {
+  const sep = filaResumen_(sh) - 1;
+  const v = sh.getRange(r, COL.PROYECTO, Math.max(1, Math.min(6, sep - r + 1)), 1).getValues();
+  let n = 1;
+  while (n < v.length && !esOP_(v[n][0]) && String(v[n][0]).trim() !== '') n++;
+  return n;
+}
+
+/**
+ * Inserta la fila PRODUCCIÓN EXTERNA debajo de DIFERENCIA del bloque que empieza en r y deja en la fila de la
+ * O.P: PRODUCCION EXTERNA = suma de esa fila · PENDIENTE = peso − interna − externa. Devuelve true si la insertó.
+ * No toca ningún kg ya registrado.
+ */
+function insertarFilaExterna_(sh, lay, r) {
+  const L = letra_, D1 = L(lay.primerDia), DN = L(lay.ultimoDia);
+  const lbl = sh.getRange(r + 1, COL.PROYECTO, 3, 1).getValues().map(function (x) { return x[0]; });
+  if (!esEtq_(lbl[0], 'PLANEADO') || !esEtq_(lbl[1], 'DIFERENCIA')) return false;
+  let insertada = false;
+  const x = r + 3;
+  if (!esEtq_(lbl[2], ETQ_EXTERNA)) {
+    // La fila nueva queda dentro de LÍNEA (combinada en todo el bloque): se separa completa antes y se combina otra vez al final
+    separarCombinadas_(sh.getRange(r, COL.LINEA, filasBloque_(sh, r), 1));
+    sh.insertRowsAfter(r + 2, 1);
+    const c0 = COL.LINEA, ancho = lay.colEtiqueta - c0 + 1;
+    const fila = new Array(ancho).fill('');
+    fila[COL.PROYECTO - c0] = ETQ_EXTERNA;
+    for (let d = 0; d < lay.dias; d++) fila[lay.primerDia + d - c0] = 0;
+    fila[lay.colTotal - c0] = '=SUM(' + D1 + x + ':' + DN + x + ')';
+    fila[lay.colEtiqueta - c0] = 'Total Producción externa';
+    const rg = sh.getRange(x, c0, 1, ancho);
+    separarCombinadas_(rg);
+    rg.clearFormat().setValues([fila]);
+    sh.setRowHeight(x, 21);
+    const bg = new Array(ancho).fill('#ffffff');
+    bg[0] = CONFIG.COLOR.linea;
+    bg[COL.PROYECTO - c0] = CONFIG.COLOR.externa;
+    lay.info.forEach(function (z, d) { if (!z.laborable) bg[lay.primerDia + d - c0] = CONFIG.COLOR.noHabil; });
+    rg.setBackgrounds([bg]).setVerticalAlignment('middle');
+    sh.getRange(x, COL.PROYECTO).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(9);
+    sh.getRange(x, COL.PESO, 1, lay.colTotal - COL.PESO + 1).setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center');
+    sh.getRange(x, lay.colEtiqueta).setFontColor('#666666').setFontSize(9);
+    insertada = true;
+  }
+  // Fila de la O.P: acumulado externo y pendiente (fórmulas; no se digitan)
+  sh.getRange(r, COL.EXTERNA).setFormula('=SUM(' + D1 + x + ':' + DN + x + ')')
+    .setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center').setBackground(CONFIG.COLOR.externa);
+  sh.getRange(r, COL.PENDIENTE).setFormula('=' + L(COL.PESO) + r + '-' + L(COL.REPORTE) + r + '-' + L(COL.EXTERNA) + r);
+  if (insertada) {
+    const nB = filasBloque_(sh, r);
+    try {
+      const lin = sh.getRange(r, COL.LINEA, nB, 1);
+      separarCombinadas_(lin); lin.merge().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontSize(9);
+      const tabla = sh.getRange(r, COL.LINEA, nB, lay.colTotal - COL.LINEA + 1);
+      tabla.setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+      tabla.setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+    } catch (e) { Logger.log('PRODUCCIÓN EXTERNA: no se pudo combinar LINEA en ' + sh.getName() + ' fila ' + r + ': ' + e.message); }
+  }
+  return insertada;
+}
+
+/**
+ * Resumen: TOTAL PRODUCCIÓN EXTERNA (s+13) y TOTAL PRODUCCIÓN INTERNA + EXTERNA (s+14). Diferencia, % desviación,
+ * acumulado, proyección y semanas pasan a usar interna + externa. TOTAL REAL INF. PRODUCCION no cambia (interna).
+ * No escribe encima de nada que no sea suyo.
+ */
+function escribirTotalesExterna_(sh, lay, s) {
+  const fE = s + FILA_TOTAL_EXTERNA, fT = s + FILA_TOTAL_INT_EXT, ini = CONFIG.FILA_INICIO, sep = s - 1, L = letra_;
+  const R = { REAL: 0, PLAN: 1, DIF: 2, DESV: 3, ACUM: 4, PROY: 6, RSEM: 7 };
+  const c0 = COL.PROYECTO, ancho = lay.colEtiqueta - c0 + 1;
+  if (sh.getMaxRows() < fT) sh.insertRowsAfter(sh.getMaxRows(), fT - sh.getMaxRows());
+  const actual = sh.getRange(fE, c0, 2, ancho).getValues();
+  const mio = [ETQ_TOTAL_EXTERNA, ETQ_TOTAL_INT_EXT];
+  for (let i = 0; i < 2; i++) {
+    const lleno = actual[i].some(function (v) { return String(v).trim() !== ''; });
+    if (lleno && !esEtq_(actual[i][0], mio[i])) throw new Error('El resumen de "' + sh.getName() + '" tiene datos en la fila ' + (fE + i) + ': no se escribieron los totales de producción externa.');
+  }
+  const crit = '$' + L(COL.PROYECTO) + '$' + ini + ':$' + L(COL.PROYECTO) + '$' + sep;
+  const E = new Array(ancho).fill(''), T = new Array(ancho).fill('');
+  E[0] = ETQ_TOTAL_EXTERNA; T[0] = ETQ_TOTAL_INT_EXT;
+  E[COL.EXTERNA - c0] = '=SUMIF(' + crit + ',"OP*",' + L(COL.EXTERNA) + ini + ':' + L(COL.EXTERNA) + sep + ')';
+  T[COL.REPORTE - c0] = '=' + L(COL.REPORTE) + (s + R.REAL) + '+' + L(COL.EXTERNA) + (s + R.REAL);
+  for (let c = lay.primerDia; c <= lay.ultimoDia; c++) {
+    const X = L(c);
+    E[c - c0] = '=SUMIF(' + crit + ',"' + ETQ_EXTERNA + '",' + X + ini + ':' + X + sep + ')';
+    T[c - c0] = '=' + X + (s + R.REAL) + '+' + X + fE;
+  }
+  E[lay.colTotal - c0] = '=SUM(' + L(lay.primerDia) + fE + ':' + L(lay.ultimoDia) + fE + ')';
+  T[lay.colTotal - c0] = '=SUM(' + L(lay.primerDia) + fT + ':' + L(lay.ultimoDia) + fT + ')';
+  E[lay.colEtiqueta - c0] = 'Total Producción externa'; T[lay.colEtiqueta - c0] = 'Total interna + externa';
+  sh.getRange(fE, c0, 2, ancho).setValues([E, T]);
+  sh.getRange(fE, COL.PROYECTO, 1, 1).setBackground(CONFIG.COLOR.externa);
+  sh.getRange(fT, COL.PROYECTO, 1, 1).setBackground(CONFIG.COLOR.resumen);
+  sh.getRange(fE, COL.PROYECTO, 2, 1).setFontWeight('bold');
+  sh.getRange(fE, COL.PROYECTO, 2, lay.colTotal - COL.PROYECTO + 1).setBorder(true, true, true, true, true, null);
+  sh.getRange(fE, COL.REPORTE, 2, lay.colTotal - COL.REPORTE + 1).setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center').setFontWeight('bold');
+  sh.getRange(fE, lay.colEtiqueta, 2, 1).setFontColor('#666666').setFontSize(9);
+  // Indicadores con interna + externa (antes: solo TOTAL REAL)
+  const dif = [], acum = [];
+  for (let d = 0; d < lay.dias; d++) {
+    const c = lay.primerDia + d, X = L(c);
+    dif.push('=' + X + fT + '-' + X + (s + R.PLAN));
+    acum.push(d === 0 ? '=' + X + fT : '=' + L(c - 1) + (s + R.ACUM) + '+' + X + fT);
+  }
+  sh.getRange(s + R.DIF, lay.primerDia, 1, lay.dias).setValues([dif]);
+  sh.getRange(s + R.ACUM, lay.primerDia, 1, lay.dias).setValues([acum]);
+  sh.getRange(s + R.DIF, COL.DESCRIPCION).setFormula('=' + L(COL.REPORTE) + fT + '-' + L(COL.PESO) + (s + R.REAL));
+  lay.semanas.forEach(function (w) {
+    const a = L(lay.primerDia + w.ini - 1), b = L(lay.primerDia + w.fin - 1);
+    sh.getRange(s + R.RSEM, lay.primerDia + w.ini - 1).setFormula('=SUM(' + a + fT + ':' + b + fT + ')');
+  });
+}
+
+/**
+ * Menú (una vez; se puede repetir sin duplicar): agrega la columna PRODUCCION EXTERNA y la fila
+ * PRODUCCIÓN EXTERNA a todos los bloques de las hojas del mes. No cambia ningún kg registrado.
+ * Guarda una copia oculta de cada hoja antes de cambiarla y vuelve a poner el filtro como estaba.
+ */
+function agregarProduccionExternaExistentes() {
+  const ss = SpreadsheetApp.getActive();
+  let ui = null; try { ui = SpreadsheetApp.getUi(); } catch (e) {}
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(30000)) { if (ui) ui.alert('Otra persona está trabajando en el archivo. Intenta de nuevo.'); return; }
+  const detalle = [], errores = [];
+  let total = 0;
+  try {
+    ss.getSheets().forEach(function (sh) {
+      if (!RE_HOJA_MES.test(sh.getName())) return;
+      try { filaResumen_(sh); } catch (e) { return; }
+      try {
+        const r = migrarHojaExterna_(sh);
+        if (r.columna || r.filas) detalle.push(sh.getName() + ': ' + (r.columna ? 'columna + ' : '') + r.filas + ' fila/s');
+        total += r.filas;
+      } catch (e) { errores.push(sh.getName() + ': ' + e.message); }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  const msg = (detalle.length ? '✅ PRODUCCIÓN EXTERNA agregada:\n   ' + detalle.join('\n   ') + '\n\nNo se cambió ningún kg registrado. Copia de cada hoja en las hojas ocultas "RESPALDO_EXTERNA · <MES>".'
+                               : '✅ Todas las hojas del mes ya tienen PRODUCCIÓN EXTERNA.') +
+              (errores.length ? '\n\n⚠ No se pudo en:\n   ' + errores.join('\n   ') : '');
+  Logger.log(msg);
+  if (ui) ui.alert(msg);
+  return total;
+}
+
+/**
+ * Una hoja del mes: respaldo oculto (una vez), quita el filtro, agrega la columna y la fila PRODUCCIÓN EXTERNA
+ * a cada bloque que no la tenga, reescribe los totales y vuelve a poner el filtro. Devuelve {columna, filas}.
+ */
+function migrarHojaExterna_(sh) {
+  const ss = sh.getParent(), nomResp = 'RESPALDO_EXTERNA · ' + sh.getName();
+  if (!tieneColExterna_(sh) && !ss.getSheetByName(nomResp)) { const c = sh.copyTo(ss).setName(nomResp); c.hideSheet(); }
+  const filtro = soltarFiltroMes_(sh);
+  try {
+    const columna = agregarColumnaExterna_(sh);
+    const lay = layoutDeHoja_(sh), sep = filaResumen_(sh) - 1, n = sep - CONFIG.FILA_INICIO;
+    let filas = 0;
+    if (n > 0) {
+      const v = sh.getRange(CONFIG.FILA_INICIO, COL.PROYECTO, n, 1).getValues();
+      for (let i = n - 1; i >= 0; i--) {          // de abajo hacia arriba: las filas de arriba no se corren
+        if (!esOP_(v[i][0])) continue;
+        if (insertarFilaExterna_(sh, lay, CONFIG.FILA_INICIO + i)) filas++;
+      }
+    }
+    escribirTotales_(sh, lay);
+    return { columna: columna, filas: filas };
+  } finally {
+    filtro();
+  }
+}
+
+/**
+ * Quita el filtro de una hoja del mes y devuelve la función que lo vuelve a poner con los mismos criterios,
+ * ampliado a las filas nuevas y (si se insertó la columna PRODUCCION EXTERNA dentro del filtro) a esa columna.
+ */
+function soltarFiltroMes_(sh) {
+  const f = sh.getFilter();
+  if (!f) return function () {};
+  const r = f.getRange(), r0 = r.getRow(), c0 = r.getColumn(), nC = r.getNumColumns(), fin = r.getLastRow();
+  const sepAntes = filaResumen_(sh) - 1, teniaCol = tieneColExterna_(sh), crit = {};
+  for (let c = c0; c < c0 + nC; c++) { try { const k = f.getColumnFilterCriteria(c); if (k) crit[c] = k; } catch (e) {} }
+  f.remove();
+  return function () {
+    try {
+      if (sh.getFilter()) return;
+      const delta = (filaResumen_(sh) - 1) - sepAntes;
+      const colNueva = !teniaCol && tieneColExterna_(sh) && COL.EXTERNA >= c0 && COL.EXTERNA <= c0 + nC;
+      const nCols = nC + (colNueva ? 1 : 0);
+      const finNuevo = fin + (fin >= sepAntes - 1 || delta ? delta : 0);
+      let nf = null;
+      [finNuevo, filaResumen_(sh) - 1].some(function (ff) {
+        try { nf = sh.getRange(r0, c0, Math.max(2, ff - r0 + 1), nCols).createFilter(); return true; } catch (e) { return false; }
+      });
+      if (!nf) { Logger.log('No se pudo volver a poner el filtro de ' + sh.getName()); return; }
+      Object.keys(crit).forEach(function (c) {
+        const col = Number(c) + (colNueva && Number(c) >= COL.EXTERNA ? 1 : 0);
+        try { nf.setColumnFilterCriteria(col, crit[c]); } catch (e) {}
+      });
+    } catch (e) { Logger.log('No se pudo volver a poner el filtro de ' + sh.getName() + ': ' + e.message); }
+  };
 }
 
 // ============================================================
@@ -1046,7 +1321,8 @@ function leerDiario_(ss) {
       if (!t) continue;
       const tok = t[1], mm = tok.match(/^(.+)_(\d+)$/);
       const key = mm ? mm[1] + '|' + Number(mm[2]) : tok + '|*';
-      const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null, planDias: {}, emitMeses: {} });   // v4.9: planDias · v4.10: emitMeses
+      const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null, planDias: {}, emitMeses: {},
+                                           ext: 0, extIni: null, extFin: null });   // v4.9: planDias · v4.10: emitMeses · v4.11: ext
       const mesK = lay.anio * 12 + lay.mes, em = a.emitMeses[mesK] || (a.emitMeses[mesK] = { h: 0, rep: 0, tiene: false });   // v4.10
       const hEmit = v[i][COL.EMITIDOS - COL.PROYECTO];
       if (hEmit !== '' && hEmit !== null && !isNaN(Number(hEmit))) { em.h += Number(hEmit); em.tiene = true; }
@@ -1066,19 +1342,28 @@ function leerDiario_(ss) {
           if (!a.fin || f > a.fin) a.fin = f;
         }
       }
-      // v4.4: kg ENTREGADOS en negro (fila ENTREGA MATERIAL EN NEGRO del mismo bloque)
-      for (let k = 1; k <= 3 && i + k < v.length; k++) {
-        if (String(v[i + k][0]).trim().toUpperCase() !== ETQ_ENTREGA) continue;
+      // v4.4: kg ENTREGADOS en negro · v4.11: kg de PRODUCCIÓN EXTERNA. Se buscan en todo el bloque
+      // (hasta la siguiente O.P), así sirve con 4 o 5 filas.
+      for (let k = 1; k <= 6 && i + k < v.length; k++) {
+        const et = v[i + k][0];
+        if (esOP_(et)) break;
+        const esEnt = String(et).trim().toUpperCase() === ETQ_ENTREGA, esExt = esEtq_(et, ETQ_EXTERNA);
+        if (!esEnt && !esExt) continue;
         for (let d = 0; d < lay.dias; d++) {
-          const ent = Number(v[i + k][d0 + d]) || 0;
-          if (ent > 0) {
-            a.ent += ent;
-            const f = new Date(lay.anio, lay.mes, d + 1);
+          const kg = Number(v[i + k][d0 + d]) || 0;
+          if (kg <= 0) continue;
+          const f = new Date(lay.anio, lay.mes, d + 1);
+          if (esEnt) {
+            a.ent += kg;
             if (!a.entIni || f < a.entIni) a.entIni = f;
             if (!a.entFin || f > a.entFin) a.entFin = f;
+          } else {
+            a.ext += kg;
+            em.rep += kg;                                // v4.11: lo fabricado afuera también descuenta lo emitido
+            if (!a.extIni || f < a.extIni) a.extIni = f;
+            if (!a.extFin || f > a.extFin) a.extFin = f;
           }
         }
-        break;
       }
     }
   });
@@ -1128,6 +1413,7 @@ function sincronizarDiarioACronograma() {
     let actualizadas = 0, terminadas = 0;
     let actualizadasEnt = 0, terminadasEnt = 0;      // v4.4: tarea "Entrega en negro"
     const sinFila = [], sinFilaEnt = [];
+    let extTotal = 0;                                // v4.11: kg de producción externa incluidos en "Kg Fabricados"
     const filasTraz = [], plantaTraz = trazPlanta_(plantaArchivo_());   // v4.9: trazabilidad Producción → Galvanizado → Logística
 
     Object.keys(crono.ops).forEach(function (op) {
@@ -1137,13 +1423,17 @@ function sincronizarDiarioACronograma() {
       o.subs.forEach(function (s) {
         if (s.otraPlanta) return;                      // v4.5: la sincroniza el archivo de su planta
         const a = diario[op + '|' + s.n];
-        let real = a ? a.real : 0, ini = a ? a.ini : null, fin = a ? a.fin : null;
+        let real = a ? a.real + a.ext : 0, ini = a ? a.ini : null, fin = a ? a.fin : null;   // v4.11: interna + externa
+        if (a && a.extIni && (!ini || a.extIni < ini)) ini = a.extIni;
+        if (a && a.extFin && (!fin || a.extFin > fin)) fin = a.extFin;
+        extTotal += a ? a.ext : 0;
         let ent = a ? a.ent : 0, entIni = a ? a.entIni : null, entFin = a ? a.entFin : null;   // v4.4
-        if (comp && comp.real > 0) {                   // se reparte según el KG de cada subestructura
+        if (comp && (comp.real + comp.ext) > 0) {      // se reparte según el KG de cada subestructura (v4.11: + externa)
           const parte = kgTot > 0 ? s.kg / kgTot : 1 / o.subs.length;
-          real += comp.real * parte;
-          if (comp.ini && (!ini || comp.ini < ini)) ini = comp.ini;
-          if (comp.fin && (!fin || comp.fin > fin)) fin = comp.fin;
+          real += (comp.real + comp.ext) * parte;
+          extTotal += comp.ext * parte;
+          [comp.ini, comp.extIni].forEach(function (x) { if (x && (!ini || x < ini)) ini = x; });
+          [comp.fin, comp.extFin].forEach(function (x) { if (x && (!fin || x > fin)) fin = x; });
         }
         if (comp && comp.ent > 0) {                    // v4.4: igual para lo entregado en negro
           const parteE = kgTot > 0 ? s.kg / kgTot : 1 / o.subs.length;
@@ -1180,6 +1470,7 @@ function sincronizarDiarioACronograma() {
       (terminadas ? ' (' + terminadas + ' terminadas)' : '') +
       ' · ' + actualizadasEnt + ' en "' + CONFIG.TAREA_ENTREGA + '"' +
       (terminadasEnt ? ' (' + terminadasEnt + ' terminadas)' : '') +
+      (extTotal > 0 ? '\n🏭 "' + CONFIG.TAREA_KG + '" incluye ' + Math.round(extTotal).toLocaleString('es-CO') + ' kg de producción externa' : '') +   // v4.11
       (sinFila.length ? '\n⚠ Sin tarea "' + CONFIG.TAREA_KG + '": ' + sinFila.join(', ') : '') +
       (sinFilaEnt.length ? '\n⚠ Tienen kg entregados pero no la tarea "' + CONFIG.TAREA_ENTREGA + '" (O.P sin migrar): ' + sinFilaEnt.join(', ') : '');
     // v4.9: trazabilidad → Galvanizado y Logística (nunca detiene la sincronización)
@@ -1401,7 +1692,9 @@ function separarPorPlanta() {
         const sub = mm ? o.subs[Number(mm[2]) - 1] : null;
         const otra = mm ? !!(sub && sub.otraPlanta) : deOtra(o);
         if (!otra) continue;
-        const nF = (i + 3 < v.length && String(v[i + 3][0]).trim().toUpperCase() === ETQ_ENTREGA) ? 4 : 3;
+        let nF = 1;   // v4.11: el bloque llega hasta la siguiente O.P (3, 4 o 5 filas)
+        const esFilaBloque = function (x) { return ['PLANEADO', 'DIFERENCIA', ETQ_ENTREGA].indexOf(String(x).trim().toUpperCase()) >= 0 || esEtq_(x, ETQ_EXTERNA); };
+        while (i + nF < v.length && esFilaBloque(v[i + nF][0])) nF++;
         quitar.push({ fila: CONFIG.FILA_INICIO + i, n: nF, txt: String(v[i][0]).trim() });
       }
       if (quitar.length) porHoja.push({ h: h, quitar: quitar });

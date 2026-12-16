@@ -743,17 +743,24 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
     <select class="filter-input filter-select" id="prodLinea" onchange="renderProduccion()" style="flex:0;min-width:140px"><option value="all">Todas</option></select>
   </div>
   <div class="kpi-grid">
-    <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label" id="prodKgRealLbl">KG Reales del mes</div><div class="kpi-value" id="prodKgReal">—</div><div class="kpi-desc" id="prodKgRealDesc">reportados</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label" id="prodKgRealLbl">KG Fabricados del mes</div><div class="kpi-value" id="prodKgReal">—</div><div class="kpi-desc" id="prodKgRealDesc">interna + externa</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--accent)"><div class="kpi-icon">📐</div><div class="kpi-body"><div class="kpi-label" id="prodKgPlanLbl">KG Planeados del mes</div><div class="kpi-value" id="prodKgPlan">—</div><div class="kpi-desc">programados</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--yellow)" id="prodCumplCard"><div class="kpi-icon">🎯</div><div class="kpi-body"><div class="kpi-label">Cumplimiento a la fecha</div><div class="kpi-value" id="prodCumpl">—</div><div class="kpi-desc" id="prodCumplDesc">real / planeado hasta hoy</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--grad-3)"><div class="kpi-icon">📅</div><div class="kpi-body"><div class="kpi-label">Promedio por día</div><div class="kpi-value" id="prodProm">—</div><div class="kpi-desc" id="prodPromDesc">días con reporte</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--grad-1)"><div class="kpi-icon">🔮</div><div class="kpi-body"><div class="kpi-label" id="prodProyLbl">Proyección del mes</div><div class="kpi-value" id="prodProy">—</div><div class="kpi-desc" id="prodProyDesc">al ritmo actual</div></div></div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label">Kg fabricados internamente</div><div class="kpi-value" id="prodKgInt">—</div><div class="kpi-desc">en la planta</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:#4f9be8"><div class="kpi-icon">🚚</div><div class="kpi-body"><div class="kpi-label">Kg fabricados externamente</div><div class="kpi-value" id="prodKgExt">—</div><div class="kpi-desc">por proveedores externos</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:#4f9be8"><div class="kpi-icon">🧮</div><div class="kpi-body"><div class="kpi-label">Participación externa</div><div class="kpi-value" id="prodPctExt">—</div><div class="kpi-desc">del total fabricado</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:var(--red)"><div class="kpi-icon">⏳</div><div class="kpi-body"><div class="kpi-label">Kg pendientes por fabricar</div><div class="kpi-value" id="prodKgPend">—</div><div class="kpi-desc" id="prodKgPendDesc">peso − interna − externa</div></div></div>
   </div>
   <div class="card" style="margin-bottom:16px">
     <div class="card-title"><span>Kilos por día — Real vs Planeado</span>
       <div class="prod-legend">
         <span><span class="prod-dot" style="background:#1bc943"></span>Real ≥ plan</span>
         <span><span class="prod-dot" style="background:#f4a100"></span>Real bajo plan</span>
+        <span><span class="prod-dot" style="background:#4f9be8"></span>Externa</span>
         <span><span class="prod-dot" style="background:rgba(124,92,252,.45)"></span>Planeado</span>
         <span style="color:#0ea34a">━ Acum. real</span>
         <span style="color:#7c5cfc">┅ Acum. plan</span>
@@ -784,11 +791,11 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
     <div class="table-wrap">
       <table><thead><tr>
         <th>OP</th><th>Proyecto</th><th>Subestructura</th><th>Línea</th>
-        <th style="text-align:right" id="prodThPlan">Plan mes</th><th style="text-align:right" id="prodThReal">Real mes</th><th style="text-align:right">Diferencia</th>
+        <th style="text-align:right" id="prodThPlan">Plan mes</th><th style="text-align:right" id="prodThReal">Real mes</th><th style="text-align:right" id="prodThExt">Externa mes</th><th style="text-align:right">Diferencia</th>
         <th style="text-align:right">Cumpl.</th><th style="text-align:right">Acum. total</th><th style="text-align:right">Peso sub.</th>
         <th style="text-align:right">Avance</th><th>Último reporte</th>
       </tr></thead>
-      <tbody id="prodTablaBody"><tr><td colspan="12" class="empty">Sin datos</td></tr></tbody></table>
+      <tbody id="prodTablaBody"><tr><td colspan="13" class="empty">Sin datos</td></tr></tbody></table>
     </div>
     <div class="pagination-bar">
       <div class="page-size-wrap">
@@ -3596,16 +3603,18 @@ function renderProduccion(){
   var base=prodBase();
   var mesRows=base.filter(function(r){return iDe(r)>=0;});
   var per=dos?'periodo':'mes';
-  document.getElementById('prodKgRealLbl').textContent='KG Reales del '+per;
+  document.getElementById('prodKgRealLbl').textContent='KG Fabricados del '+per;
   document.getElementById('prodKgPlanLbl').textContent='KG Planeados del '+per;
   document.getElementById('prodProyLbl').textContent='Proyección del '+per;
   document.getElementById('prodTopTitle').textContent='OP con más kilos en el '+per;
-  document.getElementById('prodThPlan').textContent='Plan '+per;document.getElementById('prodThReal').textContent='Real '+per;
+  document.getElementById('prodThPlan').textContent='Plan '+per;document.getElementById('prodThReal').textContent='Interna '+per;document.getElementById('prodThExt').textContent='Externa '+per;
 
   // Por día
-  var real=new Array(nDias).fill(0),plan=new Array(nDias).fill(0);
-  mesRows.forEach(function(r){var i=iDe(r);real[i]+=cN(r.real);plan[i]+=cN(r.plan);});
+  // Producción externa: real = interna + externa (los indicadores usan el total fabricado); intD / extD separados para la gráfica
+  var real=new Array(nDias).fill(0),plan=new Array(nDias).fill(0),intD=new Array(nDias).fill(0),extD=new Array(nDias).fill(0);
+  mesRows.forEach(function(r){var i=iDe(r);intD[i]+=cN(r.real);extD[i]+=cN(r.ext);real[i]+=cN(r.real)+cN(r.ext);plan[i]+=cN(r.plan);});
   var totR=real.reduce(function(a,v){return a+v;},0),totP=plan.reduce(function(a,v){return a+v;},0);
+  var totI=intD.reduce(function(a,v){return a+v;},0),totE=extD.reduce(function(a,v){return a+v;},0);
   var diasRep=real.filter(function(v){return v>0;}).length;
 
   // Días hábiles (para proyección)
@@ -3620,7 +3629,10 @@ function renderProduccion(){
   var cumpl=planHasta>0?totR/planHasta:null;
 
   document.getElementById('prodKgReal').textContent=totR>0?fmtKg(totR)+' kg':'—';
-  document.getElementById('prodKgRealDesc').textContent=diasRep+' día'+(diasRep===1?'':'s')+' con reporte';
+  document.getElementById('prodKgRealDesc').textContent='interna + externa · '+diasRep+' día'+(diasRep===1?'':'s')+' con reporte';
+  document.getElementById('prodKgInt').textContent=totI>0?fmtKg(totI)+' kg':'—';
+  document.getElementById('prodKgExt').textContent=totE>0?fmtKg(totE)+' kg':'—';
+  document.getElementById('prodPctExt').textContent=totR>0?(Math.round(totE/totR*1000)/10)+'%':'—';
   document.getElementById('prodKgPlan').textContent=totP>0?fmtKg(totP)+' kg':'—';
   var cEl=document.getElementById('prodCumpl'),cCard=document.getElementById('prodCumplCard');
   cEl.textContent=cumpl===null?'—':Math.round(cumpl*100)+'%';
@@ -3643,15 +3655,16 @@ function renderProduccion(){
   destroyChart('chartProdDiaria');
   charts['chartProdDiaria']=new Chart(document.getElementById('chartProdDiaria').getContext('2d'),{
     data:{labels:labs,datasets:[
-      {type:'bar',label:'Real',data:real.map(Math.round),backgroundColor:bgReal,borderRadius:3,yAxisID:'y',order:2},
-      {type:'bar',label:'Planeado',data:plan.map(Math.round),backgroundColor:'rgba(124,92,252,.35)',borderRadius:3,yAxisID:'y',order:3},
+      {type:'bar',label:'Interna',data:intD.map(Math.round),backgroundColor:bgReal,borderRadius:3,yAxisID:'y',order:2,stack:'real'},
+      {type:'bar',label:'Externa',data:extD.map(Math.round),backgroundColor:'#4f9be8',borderRadius:3,yAxisID:'y',order:2,stack:'real'},
+      {type:'bar',label:'Planeado',data:plan.map(Math.round),backgroundColor:'rgba(124,92,252,.35)',borderRadius:3,yAxisID:'y',order:3,stack:'plan'},
       {type:'line',label:'Acum. real',data:acR,borderColor:'#0ea34a',backgroundColor:'#0ea34a',borderWidth:2.5,pointRadius:0,tension:.25,yAxisID:'y1',order:1,spanGaps:false},
       {type:'line',label:'Acum. plan',data:acP,borderColor:'#7c5cfc',borderDash:[6,4],borderWidth:2,pointRadius:0,tension:.25,yAxisID:'y1',order:1}
     ]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+fmtKg(c.raw)+' kg';}}}},
-      scales:{x:{ticks:{color:lc(),font:{size:9},maxRotation:0,autoSkip:true},grid:{display:false}},
-        y:{beginAtZero:true,title:{display:true,text:'kg / día',color:lc(),font:{size:10}},ticks:{color:lc(),callback:function(v){return fmtKg(v);}},grid:{color:gc()}},
+      scales:{x:{stacked:true,ticks:{color:lc(),font:{size:9},maxRotation:0,autoSkip:true},grid:{display:false}},
+        y:{stacked:true,beginAtZero:true,title:{display:true,text:'kg / día',color:lc(),font:{size:10}},ticks:{color:lc(),callback:function(v){return fmtKg(v);}},grid:{color:gc()}},
         y1:{beginAtZero:true,position:'right',title:{display:true,text:'acumulado',color:lc(),font:{size:10}},ticks:{color:lc(),callback:function(v){return fmtKg(v);}},grid:{display:false}}}}
   });
 
@@ -3681,7 +3694,7 @@ function renderProduccion(){
 
   // Top OP del mes
   var porOp={};
-  mesRows.forEach(function(r){var o=porOp[r.op]||(porOp[r.op]={op:r.op,proyecto:r.proyecto,real:0,plan:0});o.real+=cN(r.real);o.plan+=cN(r.plan);if(!o.proyecto)o.proyecto=r.proyecto;});
+  mesRows.forEach(function(r){var o=porOp[r.op]||(porOp[r.op]={op:r.op,proyecto:r.proyecto,real:0,plan:0});o.real+=cN(r.real)+cN(r.ext);o.plan+=cN(r.plan);if(!o.proyecto)o.proyecto=r.proyecto;});
   var top=Object.values(porOp).sort(function(a,b){return b.real-a.real;}).slice(0,8);
   var maxR=top.length?Math.max.apply(null,top.map(function(o){return Math.max(o.real,o.plan);})):0;
   document.getElementById('prodTopOps').innerHTML=top.length?top.map(function(o){
@@ -3698,12 +3711,16 @@ function renderProduccion(){
   (state.tareasTodas||state.tareas).forEach(function(t){if(String(t.area).toUpperCase()==='PRODUCCION'&&cN(t.pesoKgSub)>0)pesos[t.op+'|'+(t.subEstructura||'')]=cN(t.pesoKgSub);});   // incluye finalizadas (dato histórico)
   var filas={};
   base.forEach(function(r){
-    var k=r.subId||r.op,o=filas[k]||(filas[k]={op:r.op,subId:k,sub:r.sub,proyecto:r.proyecto,linea:r.linea,pr:0,rr:0,acum:0,ult:null});
-    o.acum+=cN(r.real);
-    if(cN(r.real)>0&&(!o.ult||r._d>o.ult))o.ult=r._d;
-    if(iDe(r)>=0){o.pr+=cN(r.plan);o.rr+=cN(r.real);}
+    var k=r.subId||r.op,o=filas[k]||(filas[k]={op:r.op,subId:k,sub:r.sub,proyecto:r.proyecto,linea:r.linea,pr:0,rr:0,re:0,acum:0,ult:null});
+    o.acum+=cN(r.real)+cN(r.ext);   // acumulado total = interna + externa
+    if(cN(r.real)+cN(r.ext)>0&&(!o.ult||r._d>o.ult))o.ult=r._d;
+    if(iDe(r)>=0){o.pr+=cN(r.plan);o.rr+=cN(r.real);o.re+=cN(r.ext);}
   });
-  var lista=Object.values(filas).filter(function(o){return o.pr>0||o.rr>0;}).sort(function(a,b){return b.rr-a.rr;});
+  var lista=Object.values(filas).filter(function(o){return o.pr>0||o.rr>0||o.re>0;}).sort(function(a,b){return (b.rr+b.re)-(a.rr+a.re);});
+  // Kg pendientes por fabricar: por subestructura con peso, peso − (interna + externa) acumulado
+  var pend=0,nPend=0;lista.forEach(function(o){var p=pesos[o.op+'|'+(o.sub||'')]||0;if(p>0){nPend++;pend+=Math.max(0,p-o.acum);}});
+  document.getElementById('prodKgPend').textContent=nPend?fmtKg(pend)+' kg':'—';
+  document.getElementById('prodKgPendDesc').textContent=nPend?'peso − interna − externa · '+nPend+' subestructura'+(nPend===1?'':'s'):'sin peso de subestructura';
   // Paginador (solo visualización): vuelve a la página 1 cuando cambia cualquier filtro
   var firma=JSON.stringify([meses,currentOP,currentSub,currentSede,currentComercial,(document.getElementById('prodLinea')||{}).value||'all']);
   if(firma!==prodFirma){prodFirma=firma;prodPagina=1;}
@@ -3723,12 +3740,12 @@ function prodPintarTabla(){
     var cc=c===null?'':(c>=.95?'dsv-verde':c>=.85?'dsv-amarillo':'dsv-rojo');
     return '<tr><td><b>'+esc(o.op)+'</b></td><td>'+esc(o.proyecto||'—')+'</td>'+
       '<td>'+(o.sub?esc(o.sub)+' <span class="prod-sub-tag">'+esc(o.subId)+'</span>':'<span class="prod-sub-tag">OP completa</span>')+'</td>'+
-      '<td>'+esc(o.linea||'—')+'</td><td class="num">'+fmtKg(o.pr)+'</td><td class="num">'+fmtKg(o.rr)+'</td>'+
+      '<td>'+esc(o.linea||'—')+'</td><td class="num">'+fmtKg(o.pr)+'</td><td class="num">'+fmtKg(o.rr)+'</td><td class="num" style="color:#2f7fd1">'+(o.re?fmtKg(o.re):'—')+'</td>'+
       '<td class="num '+(dif<0?'dsv-rojo':'dsv-verde')+'">'+(dif>=0?'+':'−')+fmtKg(Math.abs(dif))+'</td>'+
       '<td class="num '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</td><td class="num">'+fmtKg(o.acum)+'</td>'+
       '<td class="num">'+(peso?fmtKg(peso):'—')+'</td><td class="num">'+(av===null?'—':Math.round(av*100)+'%')+'</td>'+
       '<td>'+(o.ult?fmtD(o.ult):'—')+'</td></tr>';
-  }).join(''):'<tr><td colspan="12" class="empty">'+prodVacioMsg+'</td></tr>';
+  }).join(''):'<tr><td colspan="13" class="empty">'+prodVacioMsg+'</td></tr>';
   document.getElementById('prodCount').textContent=total?'Mostrando '+(ini+1)+'–'+(ini+pag.length)+' de '+total+' registro'+(total===1?'':'s')+' · Página '+prodPagina+' de '+tp:'0 registros';
   document.getElementById('prodPagerControls').innerHTML=pagerButtonsHtml(prodPagina,tp,'goToProdPage');
 }
@@ -3981,7 +3998,7 @@ function renderEnLinea(){
   body.innerHTML=h;
 }
 </script>
-<script src="embudo.js?v=20261117"></script>
-<script src="historico.js?v=20261118"></script>
+<script src="embudo.js?v=20261216"></script>
+<script src="historico.js?v=20261216"></script>
 </body>
 </html>
