@@ -98,7 +98,7 @@ La migración se puede repetir: lo que ya tiene la fila o la columna no se toca.
 
 1. Ya está hecha una copia de cada archivo en la carpeta de respaldos de Drive: "RESPALDO 2026-12-30 antes de FABRICACIÓN ESPECIAL · …".
 2. Publico la v4.12 en el proyecto, cuando lo autorices.
-3. Abre el archivo y ve a **Producción V2 → ➕ Agregar FABRICACIÓN ESPECIAL (columna y fila) a las hojas del mes**. Para cada hoja del mes:
+3. Abre el archivo y ve a **🏗️ Torre de Control → ➕ Agregar FABRICACIÓN ESPECIAL (columna y fila) a las hojas del mes**. Para cada hoja del mes:
    1. guarda una copia oculta "RESPALDO_ESPECIAL · MES";
    2. quita el filtro y anota sus criterios;
    3. inserta la columna K (y la J si faltara);
