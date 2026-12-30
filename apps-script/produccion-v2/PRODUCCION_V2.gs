@@ -1397,53 +1397,53 @@ function tienePlaneaciones_(sh) {
 /**
  * Inserta, en el bloque que empieza en r, la fila `etq` justo debajo de la fila `etqPrev` (las dos buscadas por rótulo).
  * No hace nada si `etq` ya está en el bloque o si `etqPrev` no está. Las celdas de los días empiezan en 0.
+ * Rápido (v4.13): la fila nueva queda DENTRO del bloque (siempre hay una fila debajo: ENTREGA), así Sheets alarga
+ * solo la celda combinada de LÍNEA y copia el formato de la fila de arriba; solo se escriben valores y colores.
+ * `lbl` (opcional): rótulos del bloque ya leídos.
  */
-function insertarFilaDespues_(sh, lay, r, etqPrev, etq, color, rotulo) {
+function insertarFilaDespues_(sh, lay, r, etqPrev, etq, color, rotulo, lbl) {
   const L = letra_, D1 = L(lay.primerDia), DN = L(lay.ultimoDia);
-  const n0 = filasBloque_(sh, r), lbl = sh.getRange(r, COL.PROYECTO, n0, 1).getValues().map(function (x) { return x[0]; });
+  if (!lbl) { const n0 = filasBloque_(sh, r); lbl = sh.getRange(r, COL.PROYECTO, n0, 1).getValues().map(function (x) { return x[0]; }); }
   if (lbl.some(function (x) { return esEtq_(x, etq); })) return false;
   let p = -1;
-  for (let i = 1; i < n0; i++) if (esEtq_(lbl[i], etqPrev)) { p = i; break; }
+  for (let i = 1; i < lbl.length; i++) if (esEtq_(lbl[i], etqPrev)) { p = i; break; }
   if (p < 0) return false;
-  const x = r + p + 1;
-  separarCombinadas_(sh.getRange(r, COL.LINEA, n0, 1));   // LÍNEA se combina otra vez al final
+  const x = r + p + 1, ultima = p === lbl.length - 1;
+  if (ultima) separarCombinadas_(sh.getRange(r, COL.LINEA, lbl.length, 1));   // fuera del bloque: LÍNEA se combina al final
   sh.insertRowsAfter(r + p, 1);
-  const c0 = COL.LINEA, ancho = lay.colEtiqueta - c0 + 1;
+  const c0 = COL.PROYECTO, ancho = lay.colEtiqueta - c0 + 1;
   const fila = new Array(ancho).fill('');
-  fila[COL.PROYECTO - c0] = etq;
+  fila[0] = etq;
   for (let d = 0; d < lay.dias; d++) fila[lay.primerDia + d - c0] = 0;
   fila[lay.colTotal - c0] = '=SUM(' + D1 + x + ':' + DN + x + ')';
   fila[lay.colEtiqueta - c0] = rotulo;
-  const rg = sh.getRange(x, c0, 1, ancho);
-  separarCombinadas_(rg);
-  rg.clearFormat().setValues([fila]);
-  sh.setRowHeight(x, 21);
   const bg = new Array(ancho).fill('#ffffff');
-  bg[0] = CONFIG.COLOR.linea;
-  bg[COL.PROYECTO - c0] = color;
+  bg[0] = color;
   lay.info.forEach(function (z, d) { if (!z.laborable) bg[lay.primerDia + d - c0] = CONFIG.COLOR.noHabil; });
-  rg.setBackgrounds([bg]).setVerticalAlignment('middle');
-  sh.getRange(x, COL.PROYECTO).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(9);
-  sh.getRange(x, COL.PESO, 1, lay.colTotal - COL.PESO + 1).setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center');
-  sh.getRange(x, lay.colEtiqueta).setFontColor('#666666').setFontSize(9);
-  const nB = filasBloque_(sh, r);
-  try {
-    const lin = sh.getRange(r, COL.LINEA, nB, 1);
-    separarCombinadas_(lin); lin.merge().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontSize(9);
-    const tabla = sh.getRange(r, COL.LINEA, nB, lay.colTotal - COL.LINEA + 1);
-    tabla.setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
-    tabla.setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
-  } catch (e) { Logger.log(etq + ': no se pudo combinar LINEA en ' + sh.getName() + ' fila ' + r + ': ' + e.message); }
+  sh.getRange(x, c0, 1, ancho).setValues([fila]).setBackgrounds([bg]);
+  lbl.splice(p + 1, 0, etq);
+  if (ultima) {
+    try {
+      const lin = sh.getRange(r, COL.LINEA, lbl.length, 1);
+      lin.merge().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontSize(9);
+    } catch (e) { Logger.log(etq + ': no se pudo combinar LINEA en ' + sh.getName() + ' fila ' + r + ': ' + e.message); }
+  }
   return true;
 }
 
 /** Agrega PLANEACIÓN EXTERNA (debajo de PRODUCCIÓN EXTERNA) y PLANEACIÓN ESPECIAL (debajo de FABRICACIÓN ESPECIAL). */
 function insertarFilasPlaneacion_(sh, lay, r) {
+  const n0 = filasBloque_(sh, r), lbl = sh.getRange(r, COL.PROYECTO, n0, 1).getValues().map(function (x) { return x[0]; });
   let n = 0;
-  if (insertarFilaDespues_(sh, lay, r, ETQ_EXTERNA, ETQ_PLAN_EXTERNA, CONFIG.COLOR.planExterna, 'Total Planeación externa')) n++;
-  if (insertarFilaDespues_(sh, lay, r, ETQ_ESPECIAL, ETQ_PLAN_ESPECIAL, CONFIG.COLOR.planEspecial, 'Total Planeación especial')) n++;
+  if (insertarFilaDespues_(sh, lay, r, ETQ_EXTERNA, ETQ_PLAN_EXTERNA, CONFIG.COLOR.planExterna, 'Total Planeación externa', lbl)) n++;
+  if (insertarFilaDespues_(sh, lay, r, ETQ_ESPECIAL, ETQ_PLAN_ESPECIAL, CONFIG.COLOR.planEspecial, 'Total Planeación especial', lbl)) n++;
   return n;
 }
+
+// v4.13: tiempo máximo de una migración (Apps Script corta a los 6 min). Al llegar, se termina la hoja en curso
+// de forma ordenada (resumen y filtro) y el menú se vuelve a ejecutar para seguir donde quedó.
+var _MIG_LIMITE = 0;
+function tiempoAgotado_() { return _MIG_LIMITE > 0 && Date.now() > _MIG_LIMITE; }
 
 /**
  * Menú (se puede repetir sin duplicar): deja todos los bloques de las hojas del mes en 8 filas (agrega también
@@ -1455,23 +1455,29 @@ function agregarPlaneacionesExistentes() {
   let ui = null; try { ui = SpreadsheetApp.getUi(); } catch (e) {}
   const lock = LockService.getDocumentLock();
   if (!lock.tryLock(30000)) { if (ui) ui.alert('Otra persona está trabajando en el archivo. Intenta de nuevo.'); return; }
-  const detalle = [], errores = [];
+  const detalle = [], errores = [], faltan = [];
   let total = 0;
+  _MIG_LIMITE = Date.now() + 4.5 * 60 * 1000;     // v4.13: margen antes del corte de 6 min de Apps Script
   try {
     ss.getSheets().forEach(function (sh) {
       if (!RE_HOJA_MES.test(sh.getName())) return;
       try { filaResumen_(sh); } catch (e) { return; }
+      if (tiempoAgotado_()) { if (!tienePlaneaciones_(sh)) faltan.push(sh.getName()); return; }
       try {
         const r = migrarHojaAdicionales_(sh);
-        if (r.columnas || r.filas) detalle.push(sh.getName() + ': ' + (r.columnas ? r.columnas + ' columna/s + ' : '') + r.filas + ' fila/s');
+        if (r.columnas || r.filas) detalle.push(sh.getName() + ': ' + (r.columnas ? r.columnas + ' columna/s + ' : '') + r.filas + ' fila/s' + (r.incompleta ? ' (faltan bloques)' : ''));
+        if (r.incompleta) faltan.push(sh.getName());
         total += r.filas;
       } catch (e) { errores.push(sh.getName() + ': ' + e.message); }
     });
   } finally {
+    _MIG_LIMITE = 0;
     lock.releaseLock();
   }
   const msg = (detalle.length ? '✅ PLANEACIÓN EXTERNA y ESPECIAL agregadas:\n   ' + detalle.join('\n   ') + '\n\nNo se cambió ningún kg registrado. Copia de cada hoja en las hojas ocultas "RESPALDO_PLANEACION · <MES>".'
-                               : '✅ Todas las hojas del mes ya tienen PLANEACIÓN EXTERNA y ESPECIAL.') +
+                               : (faltan.length ? '' : '✅ Todas las hojas del mes ya tienen PLANEACIÓN EXTERNA y ESPECIAL.')) +
+              (faltan.length ? '\n\n⏳ Se alcanzó el tiempo máximo de Google. Falta: ' + faltan.join(', ') +
+                '.\n   Vuelve a ejecutar este mismo menú: sigue donde quedó, sin duplicar.' : '') +
               (errores.length ? '\n\n⚠ No se pudo en:\n   ' + errores.join('\n   ') : '');
   Logger.log(msg);
   if (ui) ui.alert(msg);
@@ -1526,20 +1532,23 @@ function migrarHojaAdicionales_(sh) {
     if (agregarColumnaExterna_(sh)) columnas++;
     if (agregarColumnaEspecial_(sh)) columnas++;
     const lay = layoutDeHoja_(sh), sep = filaResumen_(sh) - 1, n = sep - CONFIG.FILA_INICIO;
-    let filas = 0;
+    let filas = 0, incompleta = false;
     if (n > 0) {
       const v = sh.getRange(CONFIG.FILA_INICIO, COL.PROYECTO, n, 1).getValues();
       for (let i = n - 1; i >= 0; i--) {          // de abajo hacia arriba: las filas de arriba no se corren
         if (!esOP_(v[i][0])) continue;
+        if (tiempoAgotado_()) { incompleta = true; break; }   // v4.13: se sigue en la próxima ejecución
         const r = CONFIG.FILA_INICIO + i;
-        if (insertarFilaExterna_(sh, lay, r)) filas++;
-        if (insertarFilaEspecial_(sh, lay, r)) filas++;
-        filas += insertarFilasPlaneacion_(sh, lay, r);   // v4.13
-        formulasFilaOP_(sh, lay, r);
+        let k = 0;
+        if (insertarFilaExterna_(sh, lay, r)) k++;
+        if (insertarFilaEspecial_(sh, lay, r)) k++;
+        k += insertarFilasPlaneacion_(sh, lay, r);   // v4.13
+        if (k) formulasFilaOP_(sh, lay, r);          // solo los bloques que cambiaron
+        filas += k;
       }
     }
     escribirTotales_(sh, lay);
-    return { columnas: columnas, filas: filas };
+    return { columnas: columnas, filas: filas, incompleta: incompleta };
   } finally {
     filtro();
   }

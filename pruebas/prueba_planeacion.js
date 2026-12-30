@@ -227,6 +227,20 @@ console.log('\nHoja de 4 filas (sin externa ni especial) y O.P nueva en hoja de 
   env3.respuestaUi = 'YES'; env3.G.SpreadsheetApp.getUi().alert = function (a, b, c) { env3.alertas.push(String(b || a)); return c ? env3.G.SpreadsheetApp.getUi().Button.YES : undefined; };
   try { N3.limpiarOPsSinComercial(); } catch (e) { console.log('   (limpiar: ' + e.message + ')'); }
   chk(N3.bloquesMes_(h).length === nAntes - 1 && N3.filaResumen_(h) === sep0 - 8 && N3.bloquesMes_(h).every(x => x.n === 8), '🧹 Borrar O.P que no viene de comercial quita el bloque completo de 8 filas (sin dejar filas sueltas)'); }
+console.log('\nTiempo máximo de Google: la migración se corta en orden y sigue en la próxima ejecución');
+{ const ss4 = new Spreadsheet('V4', JSON.parse(fs.readFileSync('/home/claude/sim/v2_base.json')), 'PLANTILLA_LOOKER_PRODUCCION_V2');
+  const env4 = entorno({}, ss4, { docProps: {} }); env4.G.LockService = env.G.LockService; env4.G.SpreadsheetApp.CopyPasteType = { PASTE_FORMAT: 'f' };
+  cargar(VIEJO, env4, ['agregarFilaEntregaExistentes'], trazSrc).agregarFilaEntregaExistentes();
+  cargar(V412, env4, ['agregarFabricacionEspecialExistentes'], trazSrc).agregarFabricacionEspecialExistentes();
+  const h = ss4.getSheetByName('NOVIEMBRE 2026');
+  h.getRange(2, 1, 20, 41).createFilter(); h._filtro.crit[4] = { ocultos: ['XX'] };
+  const N4 = cargar(NUEVO, env4, FN, trazSrc), realNow = Date.now; let llamadas = 0;
+  Date.now = () => realNow() + (++llamadas > 6 ? 10 * 60 * 1000 : 0);   // el reloj "salta" después de los primeros bloques
+  N4.agregarPlaneacionesExistentes(); Date.now = realNow;
+  const m1 = env4.alertas.slice(-1)[0], b1 = N4.bloquesMes_(h);
+  chk(/⏳ Se alcanzó el tiempo máximo/.test(m1) && b1.some(x => x.n === 8) && b1.some(x => x.n === 6) && h._filtro && h._filtro.crit[4], 'primera ejecución cortada a tiempo: parte de los bloques en 8 filas, el resto igual, y el filtro vuelve');
+  N4.agregarPlaneacionesExistentes();
+  chk(N4.bloquesMes_(h).every(x => x.n === 8) && !/⏳/.test(env4.alertas.slice(-1)[0]), 'segunda ejecución: termina el resto sin duplicar'); }
 console.log('\nMenú');
 chk(/addItem\('➕ Agregar PLANEACIÓN EXTERNA y ESPECIAL \(filas\) a las hojas del mes', 'agregarPlaneacionesExistentes'\)/.test(fs.readFileSync(NUEVO, 'utf8')), 'menú «➕ Agregar PLANEACIÓN EXTERNA y ESPECIAL» apunta a una función que existe');
 console.log('\n→ ' + ok + ' ok / ' + mal + ' fallas');
