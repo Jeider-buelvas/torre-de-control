@@ -1,6 +1,9 @@
 # Fabricación Especial — Producción V2 v4.12 · Maestra v4.18 · App (30/12/2026)
 
-**Estado:** programado y probado. **Todavía no está publicado** en Producción Bogotá, Producción Barranquilla, la Maestra ni el hosting. Solo está en la copia de prueba de Producción Bogotá.
+**Estado:**
+- La migración se probó bien en la copia de Bogotá: los totales son iguales a los de su respaldo.
+- **Producción V2 v4.12 está publicada en Bogotá y Barranquilla (30/12, 10:45).** Falta correr el menú de migración en cada archivo.
+- La Maestra y la App siguen pendientes.
 
 ## 1. Qué cambia
 
@@ -203,3 +206,4 @@ La migración se puede repetir: lo que ya tiene la fila o la columna no se toca.
   - Producción V2 v4.12, Maestra v4.18 y App 20261230.
   - Pruebas nuevas.
   - Publicado **solo** en la copia de prueba de Bogotá (script `1FZ9…`, Trazabilidad desactivada).
+- 30/12/2026 10:45: el usuario probó la migración en la copia y salió bien (NOVIEMBRE: TOTAL REAL 120.448 y entrega 100.202, iguales al respaldo). Se publicó la v4.12 en Producción Bogotá y Barranquilla y se verificó con pull + diff.
