@@ -486,6 +486,8 @@ function onOpen() {
     .addSeparator()
     .addItem('🔁 Migrar «En pausa» → «En Proceso»: revisar (no cambia nada)', 'revisarMigracionEnProceso')   // v14.13
     .addItem('🔁 Migrar «En pausa» → «En Proceso»: aplicar', 'aplicarMigracionEnProceso')                     // v14.13
+    .addSeparator()
+    .addItem('🔌 Configurar token API PolyPRO (una vez)', 'configurarTokenApiPolyPro')   // v14.17
     .addToUi();
   // v14.2: buscador de hojas de OP
   SpreadsheetApp.getUi()
@@ -4132,4 +4134,163 @@ function aplicarTareasAntiguasProduccion() {
     ui.alert('✅ Tareas antiguas de Producción', r.texto + (r.errores.length ? '\n\n⚠ ' + r.errores.join('\n⚠ ') : '') +
       '\n\nAhora, en la Maestra: 🔄 Actualizar LOOKER_MAESTRA.', ui.ButtonSet.OK);
   } finally { lock.releaseLock(); }
+}
+
+// ============================================================
+//  v14.17 — API para PolyPRO: crear la O.P. en Torre sin doble registro
+//  Al registrar la O.P. en PolyPRO (nueva_factura.php), PolyPRO llama este
+//  Web App por POST con los mismos datos que hoy se escriben a mano en
+//  BASE_CREADOR, y aquí se crea la hoja interna de la O.P. con _crearHojaOP
+//  (sin tocarla), ya con el nombre y kg reales de cada subestructura.
+//  NO cambia crearNuevaOP ni _sincronizarOPConAreas: "📤 Enviar / Actualizar
+//  OP en Áreas" se sigue haciendo a mano desde este Sheet, como hasta ahora.
+// ============================================================
+
+/** Menú 🔌: pega una sola vez el mismo token que PolyPRO guarda en TOKEN_API_POLYPRO (config/db.php). */
+function configurarTokenApiPolyPro() {
+  var ui = SpreadsheetApp.getUi();
+  var pr = ui.prompt('🔌 Token API PolyPRO',
+    'Pega aquí el mismo token que está en TOKEN_API_POLYPRO (config/db.php de PolyPRO).\n' +
+    'Se guarda en Propiedades del script, no en el código.',
+    ui.ButtonSet.OK_CANCEL);
+  if (pr.getSelectedButton() !== ui.Button.OK) return;
+  var tok = pr.getResponseText().trim();
+  if (!tok) { ui.alert('No se guardó nada: el token no puede estar vacío.'); return; }
+  PropertiesService.getScriptProperties().setProperty('TOKEN_API_POLYPRO', tok);
+  ui.alert('✅ Token guardado (longitud ' + tok.length + ' caracteres).');
+}
+
+function _tokenApiPolyPro() {
+  return PropertiesService.getScriptProperties().getProperty('TOKEN_API_POLYPRO') || '';
+}
+
+/** Punto de entrada del Web App (Implementar > Nueva implementación > Aplicación web). */
+function doPost(e) {
+  var salida = function(obj) {
+    return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+  };
+  var body;
+  try { body = JSON.parse(e.postData.contents); } catch (err) {
+    return salida({ ok: false, error: 'JSON inválido' });
+  }
+  var tokenGuardado = _tokenApiPolyPro();
+  if (!tokenGuardado || body.token !== tokenGuardado) {
+    return salida({ ok: false, error: 'Token inválido' });
+  }
+  if (body.accion === 'crearOP') return salida(_apiCrearOP(body));
+  return salida({ ok: false, error: 'Acción no reconocida: ' + body.accion });
+}
+
+/** Mismo resultado que crear la OP a mano desde BASE_CREADOR, sin diálogos. */
+function _apiCrearOP(body) {
+  var lock = LockService.getDocumentLock();
+  if (!lock.tryLock(30000)) return { ok: false, error: 'Otra persona está creando/enviando una OP en este momento. Intenta de nuevo en un minuto.' };
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var op        = String(body.op || '').trim();
+    var nombreOp  = String(body.nombreOp || '').trim();
+    var cliente   = String(body.cliente || '').trim();
+    var comercial = String(body.comercial || '').trim();
+    var sede      = _normPlanta(body.sede) || String(body.sede || '').trim();
+    var areas     = Array.isArray(body.areas) ? body.areas.filter(String) : [];
+    var subs      = Array.isArray(body.subestructuras) ? body.subestructuras : [];
+
+    var faltan = [];
+    if (!op) faltan.push('op');
+    if (!nombreOp) faltan.push('nombreOp');
+    if (!cliente) faltan.push('cliente');
+    if (!comercial) faltan.push('comercial');
+    if (!sede) faltan.push('sede');
+    if (!areas.length) faltan.push('areas');
+    if (!subs.length) faltan.push('subestructuras');
+    if (faltan.length) return { ok: false, error: 'Faltan datos: ' + faltan.join(', ') };
+
+    if (ss.getSheetByName(op)) return { ok: false, error: 'Ya existe una hoja con el número de OP ' + op + ' en Comercial.' };
+
+    _ordenarAreas(areas);
+    var numSubs = subs.length;
+    var fechaEntrega = null;
+    if (body.fechaEntrega) {
+      var m = String(body.fechaEntrega).match(/^(\d{4})-(\d{2})-(\d{2})/);   // PolyPRO envía AAAA-MM-DD
+      if (m) fechaEntrega = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    var ws = _crearHojaOP(ss, op, nombreOp, cliente, comercial, sede, numSubs, 0, areas, areas.length, fechaEntrega);
+
+    // Nombre y kg reales de cada subestructura (en vez de "Nombre 1" / 0 kg por defecto)
+    _recorrerHojaOP(ws, function(fila, area, s, tarea, inicioSub) {
+      if (!inicioSub) return;
+      var sub = subs[s];
+      if (!sub) return;
+      ws.getRange(fila, 5).setValue(String(sub.nombre || ('Nombre ' + (s + 1))));
+      ws.getRange(fila, 6).setValue(Number(sub.kg) || 0);
+    });
+
+    _invalidarListaOP();
+
+    var reg = _nuevoRegistro(op);
+    reg.add('API PolyPRO', '', '', '', 'OP', '', 'creada (' + areas.length + ' áreas, ' + numSubs + ' subestructuras)');
+    reg.guardar(ss);
+    try {
+      _upsertEntrega(ss, op, { nombre: nombreOp, cliente: cliente, comercial: comercial, original: fechaEntrega, vigente: fechaEntrega, reprog: 0 });
+    } catch (e2) {}
+
+    var urlHoja = ss.getUrl() + '#gid=' + ws.getSheetId();
+    var aviso;
+    if (body.prueba === true) {
+      // v14.17: una OP de PRUEBA nunca pasa por notificar_op.php (no le llega a "todos@" ni a las áreas).
+      // Mismo mecanismo probado de _notificarNuevaOP (UrlFetchApp, sin MailApp), pero a un endpoint
+      // de prueba que solo envía a jbuelvas@ y jdmonroy@, para no spamear a nadie más mientras se prueba.
+      aviso = _avisoPruebaApiPolyPro(
+        { op: op, nombreOp: nombreOp, cliente: cliente, comercial: comercial, sede: sede, numSubs: numSubs, fechaEntrega: fechaEntrega, areas: areas },
+        urlHoja
+      );
+    } else {
+      aviso = _notificarNuevaOP(
+        { op: op, nombreOp: nombreOp, cliente: cliente, comercial: comercial, sede: sede, numSubs: numSubs, fechaEntrega: fechaEntrega, areas: areas },
+        urlHoja
+      );
+    }
+
+    return { ok: true, op: op, url: urlHoja, aviso: aviso || '' };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** v14.17: endpoint de PRUEBA (mismo mecanismo que _notificarNuevaOP: UrlFetchApp, sin MailApp).
+ *  Solo envía a jbuelvas@ y jdmonroy@, nunca pasa por notificar_op.php (todos@, áreas). */
+var URL_NOTIFICAR_OP_PRUEBA = 'https://torredecontrol.polypro.space/torre_de_control_v2/notificar_op_prueba.php';
+
+function _avisoPruebaApiPolyPro(d, urlHoja) {
+  var token = _tokenCorreo();
+  if (!token) return 'ℹ️ Correo de prueba no enviado: falta TOKEN_CORREO en Propiedades del script.';
+  try {
+    var resp = UrlFetchApp.fetch(URL_NOTIFICAR_OP_PRUEBA, {
+      method: 'post',
+      contentType: 'application/json',
+      muteHttpExceptions: true,
+      payload: JSON.stringify({
+        token:        token,
+        op:           d.op,
+        nombre:       d.nombreOp,
+        cliente:      d.cliente,
+        comercial:    d.comercial,
+        sede:         d.sede,
+        subs:         d.numSubs,
+        fechaEntrega: _esFecha(d.fechaEntrega) ? Utilities.formatDate(d.fechaEntrega, Session.getScriptTimeZone(), 'dd/MM/yyyy') : '',
+        areas:        d.areas,
+        creador:      '',
+        urlHoja:      urlHoja || ''
+      })
+    });
+    var r = {};
+    try { r = JSON.parse(resp.getContentText()); } catch (_) {}
+    if (resp.getResponseCode() === 200 && r.ok) return '✉️ ' + (r.mensaje || 'Correo de prueba enviado');
+    return '⚠️ No se envió el correo de prueba: ' + (r.mensaje || ('HTTP ' + resp.getResponseCode()));
+  } catch (e) {
+    return '⚠️ No se envió el correo de prueba: ' + e.message;
+  }
 }

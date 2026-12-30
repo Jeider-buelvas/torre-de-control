@@ -46,7 +46,7 @@
 | **Sin uso (código muerto)** | **3** | **Retirar y archivar** |
 | **Migraciones ya ejecutadas** | **10** | **Quitar del menú, retirar y archivar** |
 | Migración que se reemplaza con la nueva (Producción Externa) | 3 | Retirar **después** de migrar Fabricación Especial en BOG y BAQ |
-| Uso desconocido (no está en GitHub) | 3 | **No tocar**. Preguntar quién lo hizo |
+| Conexión con PolyPRO (v14.17, hecha por el usuario) | 3 | Mantener. Ya está en GitHub |
 | Temporales / de prueba (archivos, no funciones) | 2 | Decisión tuya |
 
 ## A. Sin uso — retirar (riesgo bajo)
@@ -95,16 +95,14 @@ Cada una se ejecutó una sola vez y dejó su prueba en los archivos. Ninguna tie
 - **Diálogos** (los llama `google.script.run`): `guardarTareasOP`, `enviarOPDesdeTareas`, `listaOPsFresca`, `editarDesdeBuscar`, `irAHojaOP`.
 - **Trazabilidad:** sus funciones que no usa un proyecto sí las usa otro (`trazPrepararColumnas_`, `trazAvisoFiltro_`, `trazHora_`, `trazLista_`, `trazPrepararOperativa_`, `trazOperativaOnEdit_`, `trazDesdeProduccion_`). El archivo debe seguir siendo igual en los 4 proyectos.
 
-## E. Uso desconocido — no tocar
+## E. Conexión con PolyPRO (Comercial v14.17) — la hizo el usuario, se mantiene
 
-El **Comercial publicado no es igual al de GitHub (v14.16)**. Alguien agregó la **v14.17**, la conexión con PolyPRO:
+El Comercial publicado tiene la v14.17, la conexión con PolyPRO:
 - `doPost`: Web App que crea la hoja de la O.P cuando PolyPRO la registra;
 - `configurarTokenApiPolyPro` y `_tokenApiPolyPro`;
-- un ítem de menú nuevo.
+- su ítem de menú.
 
-No lo hice yo y no está en GitHub. Lo respaldé (`respaldos/especial/comercial_Código.js`) y **no lo cambié**.
-
-Propongo guardarlo en GitHub tal cual, como v14.17, para que el repositorio quede igual a lo publicado. Confírmame quién lo hizo.
+La hizo el usuario. Es operativa y **no se toca**. El 30/12 se copió a GitHub tal cual (`apps-script/comercial/MACRO_COMERCIAL.gs`), sin cambiar nada, para que el repositorio quede igual a lo publicado.
 
 ## F. Temporales / de prueba (archivos, no funciones)
 
