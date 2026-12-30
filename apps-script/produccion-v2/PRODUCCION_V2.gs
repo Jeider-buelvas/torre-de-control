@@ -1,4 +1,19 @@
-// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.12 (fusionada)
+// CODIGO DE PLANTILLA_LOOKER_PRODUCCION_V2 — v4.13 (fusionada)
+//
+// v4.13 — PLANEACIÓN EXTERNA y PLANEACIÓN ESPECIAL (cada tipo de fabricación con su planeación y su real):
+//  - Bloque de 8 filas: O.P · PLANEADO · DIFERENCIA · PRODUCCIÓN EXTERNA · PLANEACIÓN EXTERNA · FABRICACIÓN ESPECIAL
+//    · PLANEACIÓN ESPECIAL · ENTREGA MATERIAL EN NEGRO. Las planeaciones van en un tono más suave que su real.
+//  - Lo planeado NUNCA suma avance: "Kg Fabricados" sigue siendo interna + externa + especial (solo filas reales).
+//  - DIFERENCIA del bloque sigue siendo interna − PLANEADO. TOTAL REAL INF. PRODUCCION y TOTAL PLANEADO siguen
+//    siendo la interna. Resumen nuevo: TOTAL PLANEACIÓN EXTERNA (s+16), TOTAL PLANEACIÓN ESPECIAL (s+17),
+//    TOTAL GENERAL PLANEADO (s+18), DIFERENCIA GENERAL (s+19), CUMPLIMIENTO GENERAL (s+20). Diferencia, % desviación,
+//    planeado y cumplimiento de cada semana usan general fabricado vs general planeado. Si debajo del resumen hay
+//    notas, se insertan filas (no se escribe encima).
+//  - Trazabilidad: fechas previstas = primer / último día con planeación > 0 en cualquiera de las tres categorías;
+//    KG_PLANEADOS = suma de las tres planeaciones. Entrega en negro y emitidos igual.
+//  - Menú "➕ Agregar PLANEACIÓN EXTERNA y ESPECIAL (filas) a las hojas del mes": agrega solo lo que falte (también
+//    externa / especial / columnas), copia oculta RESPALDO_PLANEACION · MES, respeta el filtro. Repetible.
+//  - Corrige "🧹 Borrar OP que no vienen de comercial": borra el bloque completo (antes 3 o 4 filas fijas).
 //
 // v4.12 — FABRICACIÓN ESPECIAL (mismo funcionamiento que PRODUCCIÓN EXTERNA, registros aparte):
 //  - Bloque de 6 filas: O.P · PLANEADO · DIFERENCIA · PRODUCCIÓN EXTERNA · FABRICACIÓN ESPECIAL (morado claro)
@@ -172,7 +187,9 @@ const CONFIG = {
     semana: '#d9d9d9',
     entrega: '#e2efda',             // v4.4: fila ENTREGA MATERIAL EN NEGRO
     externa: '#ddebf7',             // v4.11: fila y columna PRODUCCIÓN EXTERNA
-    especial: '#e6dcf5'             // v4.12: fila y columna FABRICACIÓN ESPECIAL (morado claro)
+    especial: '#e6dcf5',            // v4.12: fila y columna FABRICACIÓN ESPECIAL (morado claro)
+    planExterna: '#f0f6fc',         // v4.13: fila PLANEACIÓN EXTERNA (azul claro, más suave que la externa)
+    planEspecial: '#f4effb'         // v4.13: fila PLANEACIÓN ESPECIAL (morado claro, más suave que la especial)
   }
 };
 
@@ -203,6 +220,11 @@ const ENC_ESPECIAL = 'FABRICACION ESPECIAL';                    // v4.12: encabe
 const ETQ_TOTAL_ESPECIAL = 'TOTAL FABRICACIÓN ESPECIAL';        // v4.12: resumen (s + 14)
 const ETQ_TOTAL_GENERAL = 'TOTAL GENERAL FABRICADO';            // v4.12: resumen (s + 15) = interna + externa + especial
 const FILA_TOTAL_ESPECIAL = 14, FILA_TOTAL_GENERAL = 15;
+const ETQ_PLAN_EXTERNA = 'PLANEACIÓN EXTERNA';                  // v4.13: debajo de PRODUCCIÓN EXTERNA
+const ETQ_PLAN_ESPECIAL = 'PLANEACIÓN ESPECIAL';                // v4.13: debajo de FABRICACIÓN ESPECIAL
+const ETQ_TOTAL_PLAN_EXT = 'TOTAL PLANEACIÓN EXTERNA', ETQ_TOTAL_PLAN_ESP = 'TOTAL PLANEACIÓN ESPECIAL';
+const ETQ_TOTAL_PLAN_GEN = 'TOTAL GENERAL PLANEADO', ETQ_DIF_GEN = 'DIFERENCIA GENERAL', ETQ_CUMPL_GEN = 'CUMPLIMIENTO GENERAL';
+const FILA_TOTAL_PLAN_EXT = 16, FILA_TOTAL_PLAN_ESP = 17, FILA_TOTAL_PLAN_GEN = 18, FILA_DIF_GEN = 19, FILA_CUMPL_GEN = 20;
 /** v4.11: compara rótulos sin tildes ni mayúsculas. */
 function etq_(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase(); }
 function esEtq_(v, etiqueta) { return etq_(v) === etq_(etiqueta); }
@@ -212,7 +234,7 @@ function tieneColExterna_(sh) { return esEtq_(sh.getRange(2, COL.EXTERNA).getVal
 /** v4.12: la hoja ya tiene la columna FABRICACION ESPECIAL. */
 function tieneColEspecial_(sh) { return tieneColExterna_(sh) && esEtq_(sh.getRange(2, COL.ESPECIAL).getValue(), ENC_ESPECIAL); }
 /** v4.12: filas adicionales del bloque (rótulo), en el orden en que van debajo de DIFERENCIA. */
-function esFilaAdicional_(v) { return esEtq_(v, ETQ_EXTERNA) || esEtq_(v, ETQ_ESPECIAL); }
+function esFilaAdicional_(v) { return esEtq_(v, ETQ_EXTERNA) || esEtq_(v, ETQ_ESPECIAL) || esEtq_(v, ETQ_PLAN_EXTERNA) || esEtq_(v, ETQ_PLAN_ESPECIAL); }   // v4.13: + planeaciones
 
 // ------------------------------------------------------------
 //  MENÚ
@@ -229,6 +251,7 @@ function onOpen() {
     .addItem('➕ Agregar fila ENTREGA MATERIAL EN NEGRO a las OP programadas', 'agregarFilaEntregaExistentes')   // v4.4
     .addItem('➕ Agregar PRODUCCIÓN EXTERNA (columna y fila) a las hojas del mes', 'agregarProduccionExternaExistentes')   // v4.11
     .addItem('➕ Agregar FABRICACIÓN ESPECIAL (columna y fila) a las hojas del mes', 'agregarFabricacionEspecialExistentes')   // v4.12
+    .addItem('➕ Agregar PLANEACIÓN EXTERNA y ESPECIAL (filas) a las hojas del mes', 'agregarPlaneacionesExistentes')   // v4.13
     .addSeparator()
     .addItem('⭐ Marcar / quitar prioridad de la O.P seleccionada', 'marcarPrioridad')   // v4.6
     .addItem('↕️ Ordenar las O.P de este mes', 'ordenarMesActivo')                        // v4.6
@@ -471,7 +494,10 @@ function mostrarAyuda() {
     '• Kg fabricados por proveedores externos: fila "' + ETQ_EXTERNA + '" (v4.11). Su acumulado sale en la columna\n' +
     '  PRODUCCION EXTERNA; PENDIENTE = peso − interna − externa − especial. "Kg Fabricados" del Cronograma suma todo.\n' +
     '• Fabricación especial: fila "' + ETQ_ESPECIAL + '" (morado claro, v4.12) con su columna FABRICACION ESPECIAL.\n' +
-    '  Se maneja igual que la producción externa, con registros aparte.',
+    '  Se maneja igual que la producción externa, con registros aparte.\n' +
+    '• Planeación externa y especial (v4.13): filas "' + ETQ_PLAN_EXTERNA + '" y "' + ETQ_PLAN_ESPECIAL + '" debajo de su\n' +
+    '  fila real. Funcionan como PLANEADO; lo planeado no suma avance. El resumen trae TOTAL GENERAL PLANEADO,\n' +
+    '  DIFERENCIA GENERAL y CUMPLIMIENTO GENERAL.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -778,7 +804,7 @@ function existeOP_(sh, op) {
 }
 
 function agregarOP_(sh, f) {
-  if (!tieneColEspecial_(sh)) migrarHojaAdicionales_(sh);   // v4.11/v4.12: una hoja sin migrar se completa (columnas + filas) antes de escribir
+  if (!tieneColEspecial_(sh) || !tienePlaneaciones_(sh)) migrarHojaAdicionales_(sh);   // v4.11–v4.13: una hoja sin migrar se completa antes de escribir
   const lay = layoutDeHoja_(sh);
   const sep = filaResumen_(sh) - 1;    // fila en blanco antes del resumen
   const r = filaDestino_(sh, f, sep);  // v4.6: en su lugar según prioridad, Línea/Lote y O.P (antes: siempre al final)
@@ -841,6 +867,7 @@ function agregarOP_(sh, f) {
   insertarFilaEntrega_(sh, lay, r);   // v4.4: 4.ª fila ENTREGA MATERIAL EN NEGRO
   insertarFilaExterna_(sh, lay, r);   // v4.11: fila PRODUCCIÓN EXTERNA (queda antes de ENTREGA)
   insertarFilaEspecial_(sh, lay, r);  // v4.12: fila FABRICACIÓN ESPECIAL (después de EXTERNA)
+  insertarFilasPlaneacion_(sh, lay, r);   // v4.13: PLANEACIÓN EXTERNA y PLANEACIÓN ESPECIAL
   formulasFilaOP_(sh, lay, r);        // v4.12: acumulados y pendiente de la fila de la O.P
 
   // Asegura que los totales del resumen sigan cubriendo todas las O.P
@@ -869,7 +896,7 @@ function escribirTotales_(sh, lay) {
 /** Inserta y llena la fila ENTREGA MATERIAL EN NEGRO debajo de DIFERENCIA (bloque que empieza en r). */
 function insertarFilaEntrega_(sh, lay, r) {
   let k = 3;   // v4.11/v4.12: va después de PRODUCCIÓN EXTERNA y FABRICACIÓN ESPECIAL
-  const sig = sh.getRange(r + 3, COL.PROYECTO, 2, 1).getValues();
+  const sig = sh.getRange(r + 3, COL.PROYECTO, 4, 1).getValues();   // v4.13: hasta 4 filas adicionales
   while (k - 3 < sig.length && esFilaAdicional_(sig[k - 3][0])) k++;
   const e = r + k, L = letra_, D1 = L(lay.primerDia), DN = L(lay.ultimoDia);
   separarCombinadas_(sh.getRange(r, COL.LINEA, k, 1));   // v4.11: LÍNEA se combina otra vez abajo
@@ -1008,7 +1035,7 @@ function separarCombinadas_(rg) { rg.getMergedRanges().forEach(function (m) { m.
 /** Filas del bloque que empieza en r (hasta la siguiente O.P o la fila separadora). */
 function filasBloque_(sh, r) {
   const sep = filaResumen_(sh) - 1;
-  const v = sh.getRange(r, COL.PROYECTO, Math.max(1, Math.min(8, sep - r + 1)), 1).getValues();
+  const v = sh.getRange(r, COL.PROYECTO, Math.max(1, Math.min(10, sep - r + 1)), 1).getValues();   // v4.13: bloques de hasta 8 filas
   let n = 1;
   while (n < v.length && !esOP_(v[n][0]) && String(v[n][0]).trim() !== '') n++;
   return n;
@@ -1205,6 +1232,8 @@ function insertarFilaEspecial_(sh, lay, r) {
     lbl = sh.getRange(r + 1, COL.PROYECTO, 4, 1).getValues().map(function (x) { return x[0]; });
   }
   if (esEtq_(lbl[3], ETQ_ESPECIAL)) return false;
+  { const nB0 = filasBloque_(sh, r), todo = sh.getRange(r, COL.PROYECTO, nB0, 1).getValues();   // v4.13: ya está en otro lugar del bloque
+    if (todo.some(function (x) { return esEtq_(x[0], ETQ_ESPECIAL); })) return false; }
   const x = r + 4;
   separarCombinadas_(sh.getRange(r, COL.LINEA, filasBloque_(sh, r), 1));   // LÍNEA se combina otra vez al final
   sh.insertRowsAfter(r + 3, 1);
@@ -1271,52 +1300,182 @@ function formulasFilaOP_(sh, lay, r) {
  */
 function escribirTotalesAdicionales_(sh, lay, s) {
   const fE = s + FILA_TOTAL_EXTERNA, fS = s + FILA_TOTAL_ESPECIAL, fT = s + FILA_TOTAL_GENERAL, ini = CONFIG.FILA_INICIO, sep = s - 1, L = letra_;
-  const R = { REAL: 0, PLAN: 1, DIF: 2, ACUM: 4, RSEM: 7 };
-  const c0 = COL.PROYECTO, ancho = lay.colEtiqueta - c0 + 1;
-  if (sh.getMaxRows() < fT) sh.insertRowsAfter(sh.getMaxRows(), fT - sh.getMaxRows());
-  const actual = sh.getRange(fE, c0, 3, ancho).getValues();
-  const mio = [[ETQ_TOTAL_EXTERNA], [ETQ_TOTAL_ESPECIAL, ETQ_TOTAL_INT_EXT], [ETQ_TOTAL_GENERAL]];
-  for (let i = 0; i < 3; i++) {
-    const lleno = actual[i].some(function (v) { return String(v).trim() !== ''; });
-    if (lleno && !mio[i].some(function (m) { return esEtq_(actual[i][0], m); }))
-      throw new Error('El resumen de "' + sh.getName() + '" tiene datos en la fila ' + (fE + i) + ': no se escribieron los totales.');
+  const fPE = s + FILA_TOTAL_PLAN_EXT, fPS = s + FILA_TOTAL_PLAN_ESP, fPG = s + FILA_TOTAL_PLAN_GEN, fDG = s + FILA_DIF_GEN, fCG = s + FILA_CUMPL_GEN;
+  const R = { REAL: 0, PLAN: 1, DIF: 2, DESV: 3, ACUM: 4, RSEM: 7, PSEM: 8 };
+  const c0 = COL.PROYECTO, ancho = lay.colEtiqueta - c0 + 1, N = FILA_CUMPL_GEN - FILA_TOTAL_EXTERNA + 1;   // s+13 … s+20
+  const mio = [[ETQ_TOTAL_EXTERNA], [ETQ_TOTAL_ESPECIAL, ETQ_TOTAL_INT_EXT], [ETQ_TOTAL_GENERAL],
+    [ETQ_TOTAL_PLAN_EXT], [ETQ_TOTAL_PLAN_ESP], [ETQ_TOTAL_PLAN_GEN], [ETQ_DIF_GEN], [ETQ_CUMPL_GEN]];
+  if (sh.getMaxRows() < fCG) sh.insertRowsAfter(sh.getMaxRows(), fCG - sh.getMaxRows());
+  // s+13 … s+15 deben ser nuestros (v4.11/v4.12). Si s+16 … s+20 tienen notas u otra cosa, se insertan filas antes.
+  let actual = sh.getRange(fE, c0, N, ancho).getValues();
+  const lleno = function (fila) { return fila.some(function (v) { return String(v).trim() !== ''; }); };
+  const esMio = function (i) { return mio[i].some(function (m) { return esEtq_(actual[i][0], m); }); };
+  for (let i = 0; i < 3; i++) if (lleno(actual[i]) && !esMio(i))
+    throw new Error('El resumen de "' + sh.getName() + '" tiene datos en la fila ' + (fE + i) + ': no se escribieron los totales.');
+  let ajenas = 0;
+  for (let i = 3; i < N; i++) if (lleno(actual[i]) && !esMio(i)) { ajenas = N - i; break; }
+  if (ajenas) {                                     // v4.13: las notas bajan; no se escribe encima
+    sh.insertRowsAfter(fE + (N - ajenas) - 1, ajenas);
+    sh.getRange(fE + (N - ajenas), 1, ajenas, sh.getMaxColumns()).clearFormat();
   }
   const crit = '$' + L(COL.PROYECTO) + '$' + ini + ':$' + L(COL.PROYECTO) + '$' + sep;
-  const E = new Array(ancho).fill(''), S = new Array(ancho).fill(''), T = new Array(ancho).fill('');
+  const M = []; for (let i = 0; i < N; i++) M.push(new Array(ancho).fill(''));
+  const [E, S, T, PE, PS, PG, DG, CG] = M;
   E[0] = ETQ_TOTAL_EXTERNA; S[0] = ETQ_TOTAL_ESPECIAL; T[0] = ETQ_TOTAL_GENERAL;
+  PE[0] = ETQ_TOTAL_PLAN_EXT; PS[0] = ETQ_TOTAL_PLAN_ESP; PG[0] = ETQ_TOTAL_PLAN_GEN; DG[0] = ETQ_DIF_GEN; CG[0] = ETQ_CUMPL_GEN;
   E[COL.EXTERNA - c0] = '=SUMIF(' + crit + ',"OP*",' + L(COL.EXTERNA) + ini + ':' + L(COL.EXTERNA) + sep + ')';
   S[COL.ESPECIAL - c0] = '=SUMIF(' + crit + ',"OP*",' + L(COL.ESPECIAL) + ini + ':' + L(COL.ESPECIAL) + sep + ')';
   T[COL.REPORTE - c0] = '=' + L(COL.REPORTE) + (s + R.REAL) + '+' + L(COL.EXTERNA) + (s + R.REAL) + '+' + L(COL.ESPECIAL) + (s + R.REAL);
+  const sumif = function (etq, X) { return '=SUMIF(' + crit + ',"' + etq + '",' + X + ini + ':' + X + sep + ')'; };
   for (let c = lay.primerDia; c <= lay.ultimoDia; c++) {
-    const X = L(c);
-    E[c - c0] = '=SUMIF(' + crit + ',"' + ETQ_EXTERNA + '",' + X + ini + ':' + X + sep + ')';
-    S[c - c0] = '=SUMIF(' + crit + ',"' + ETQ_ESPECIAL + '",' + X + ini + ':' + X + sep + ')';
-    T[c - c0] = '=' + X + (s + R.REAL) + '+' + X + fE + '+' + X + fS;
+    const X = L(c), i = c - c0;
+    E[i] = sumif(ETQ_EXTERNA, X); S[i] = sumif(ETQ_ESPECIAL, X);
+    T[i] = '=' + X + (s + R.REAL) + '+' + X + fE + '+' + X + fS;
+    PE[i] = sumif(ETQ_PLAN_EXTERNA, X); PS[i] = sumif(ETQ_PLAN_ESPECIAL, X);
+    PG[i] = '=' + X + (s + R.PLAN) + '+' + X + fPE + '+' + X + fPS;
+    DG[i] = '=' + X + fT + '-' + X + fPG;
+    CG[i] = '=IF(' + X + fPG + '>0,' + X + fT + '/' + X + fPG + ',"")';
   }
-  [[E, fE], [S, fS], [T, fT]].forEach(function (x) { x[0][lay.colTotal - c0] = '=SUM(' + L(lay.primerDia) + x[1] + ':' + L(lay.ultimoDia) + x[1] + ')'; });
-  E[lay.colEtiqueta - c0] = 'Total Producción externa'; S[lay.colEtiqueta - c0] = 'Total Fabricación especial'; T[lay.colEtiqueta - c0] = 'Total general fabricado';
-  sh.getRange(fE, c0, 3, ancho).setValues([E, S, T]);
+  const DT = function (f) { return '=SUM(' + L(lay.primerDia) + f + ':' + L(lay.ultimoDia) + f + ')'; }, iT = lay.colTotal - c0;
+  [[E, fE], [S, fS], [T, fT], [PE, fPE], [PS, fPS], [PG, fPG], [DG, fDG]].forEach(function (x) { x[0][iT] = DT(x[1]); });
+  CG[iT] = '=IF(' + L(lay.colTotal) + fPG + '>0,' + L(lay.colTotal) + fT + '/' + L(lay.colTotal) + fPG + ',"")';
+  const iE = lay.colEtiqueta - c0;
+  E[iE] = 'Total Producción externa'; S[iE] = 'Total Fabricación especial'; T[iE] = 'Total general fabricado';
+  PE[iE] = 'Total Planeación externa'; PS[iE] = 'Total Planeación especial'; PG[iE] = 'Total general planeado';
+  DG[iE] = 'Fabricado − planeado'; CG[iE] = 'Fabricado / planeado';
+  sh.getRange(fE, c0, N, ancho).setValues(M);
   sh.getRange(fE, COL.PROYECTO).setBackground(CONFIG.COLOR.externa);
   sh.getRange(fS, COL.PROYECTO).setBackground(CONFIG.COLOR.especial);
-  sh.getRange(fT, COL.PROYECTO).setBackground(CONFIG.COLOR.resumen);
-  sh.getRange(fE, COL.PROYECTO, 3, 1).setFontWeight('bold');
-  sh.getRange(fE, COL.PROYECTO, 3, lay.colTotal - COL.PROYECTO + 1).setBorder(true, true, true, true, true, null);
-  sh.getRange(fE, COL.REPORTE, 3, lay.colTotal - COL.REPORTE + 1).setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center').setFontWeight('bold');
-  sh.getRange(fE, lay.colEtiqueta, 3, 1).setFontColor('#666666').setFontSize(9);
-  // Indicadores con el TOTAL GENERAL (interna + externa + especial)
-  const dif = [], acum = [];
+  sh.getRange(fPE, COL.PROYECTO).setBackground(CONFIG.COLOR.planExterna);
+  sh.getRange(fPS, COL.PROYECTO).setBackground(CONFIG.COLOR.planEspecial);
+  [fT, fPG, fDG, fCG].forEach(function (f) { sh.getRange(f, COL.PROYECTO).setBackground(CONFIG.COLOR.resumen); });
+  sh.getRange(fE, COL.PROYECTO, N, 1).setFontWeight('bold');
+  sh.getRange(fE, COL.PROYECTO, N, lay.colTotal - COL.PROYECTO + 1).setBorder(true, true, true, true, true, null);
+  sh.getRange(fE, COL.REPORTE, N, lay.colTotal - COL.REPORTE + 1).setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center').setFontWeight('bold');
+  sh.getRange(fCG, lay.primerDia, 1, lay.colTotal - lay.primerDia + 1).setNumberFormat('0.0%');
+  sh.getRange(fE, lay.colEtiqueta, N, 1).setFontColor('#666666').setFontSize(9);
+  // Indicadores generales: TOTAL GENERAL FABRICADO vs TOTAL GENERAL PLANEADO (v4.13)
+  const dif = [], acum = [], desv = [];
   for (let d = 0; d < lay.dias; d++) {
     const c = lay.primerDia + d, X = L(c);
-    dif.push('=' + X + fT + '-' + X + (s + R.PLAN));
+    dif.push('=' + X + fT + '-' + X + fPG);
+    desv.push('=IFERROR(' + X + (s + R.DIF) + '/' + X + fPG + ',0)');
     acum.push(d === 0 ? '=' + X + fT : '=' + L(c - 1) + (s + R.ACUM) + '+' + X + fT);
   }
   sh.getRange(s + R.DIF, lay.primerDia, 1, lay.dias).setValues([dif]);
+  sh.getRange(s + R.DESV, lay.primerDia, 1, lay.dias).setValues([desv]);
   sh.getRange(s + R.ACUM, lay.primerDia, 1, lay.dias).setValues([acum]);
   sh.getRange(s + R.DIF, COL.DESCRIPCION).setFormula('=' + L(COL.REPORTE) + fT + '-' + L(COL.PESO) + (s + R.REAL));
   lay.semanas.forEach(function (w) {
     const a = L(lay.primerDia + w.ini - 1), b = L(lay.primerDia + w.fin - 1);
     sh.getRange(s + R.RSEM, lay.primerDia + w.ini - 1).setFormula('=SUM(' + a + fT + ':' + b + fT + ')');
+    sh.getRange(s + R.PSEM, lay.primerDia + w.ini - 1).setFormula('=SUM(' + a + fPG + ':' + b + fPG + ')');
   });
+}
+
+// ============================================================
+//  v4.13 — PLANEACIÓN EXTERNA y PLANEACIÓN ESPECIAL (filas 5 y 7 del bloque de 8)
+// ============================================================
+/** La hoja ya tiene las filas de planeación (se mira el primer bloque). */
+function tienePlaneaciones_(sh) {
+  let sep; try { sep = filaResumen_(sh) - 1; } catch (e) { return true; }
+  const n = sep - CONFIG.FILA_INICIO;
+  if (n <= 0) return tieneColEspecial_(sh);
+  const v = sh.getRange(CONFIG.FILA_INICIO, COL.PROYECTO, n, 1).getValues();
+  for (let i = 0; i < v.length; i++) {
+    if (!esOP_(v[i][0])) continue;
+    let pe = false, ps = false;
+    for (let k = 1; k <= 9 && i + k < v.length && !esOP_(v[i + k][0]); k++) {
+      if (esEtq_(v[i + k][0], ETQ_PLAN_EXTERNA)) pe = true;
+      if (esEtq_(v[i + k][0], ETQ_PLAN_ESPECIAL)) ps = true;
+    }
+    if (!pe || !ps) return false;
+  }
+  return true;
+}
+
+/**
+ * Inserta, en el bloque que empieza en r, la fila `etq` justo debajo de la fila `etqPrev` (las dos buscadas por rótulo).
+ * No hace nada si `etq` ya está en el bloque o si `etqPrev` no está. Las celdas de los días empiezan en 0.
+ */
+function insertarFilaDespues_(sh, lay, r, etqPrev, etq, color, rotulo) {
+  const L = letra_, D1 = L(lay.primerDia), DN = L(lay.ultimoDia);
+  const n0 = filasBloque_(sh, r), lbl = sh.getRange(r, COL.PROYECTO, n0, 1).getValues().map(function (x) { return x[0]; });
+  if (lbl.some(function (x) { return esEtq_(x, etq); })) return false;
+  let p = -1;
+  for (let i = 1; i < n0; i++) if (esEtq_(lbl[i], etqPrev)) { p = i; break; }
+  if (p < 0) return false;
+  const x = r + p + 1;
+  separarCombinadas_(sh.getRange(r, COL.LINEA, n0, 1));   // LÍNEA se combina otra vez al final
+  sh.insertRowsAfter(r + p, 1);
+  const c0 = COL.LINEA, ancho = lay.colEtiqueta - c0 + 1;
+  const fila = new Array(ancho).fill('');
+  fila[COL.PROYECTO - c0] = etq;
+  for (let d = 0; d < lay.dias; d++) fila[lay.primerDia + d - c0] = 0;
+  fila[lay.colTotal - c0] = '=SUM(' + D1 + x + ':' + DN + x + ')';
+  fila[lay.colEtiqueta - c0] = rotulo;
+  const rg = sh.getRange(x, c0, 1, ancho);
+  separarCombinadas_(rg);
+  rg.clearFormat().setValues([fila]);
+  sh.setRowHeight(x, 21);
+  const bg = new Array(ancho).fill('#ffffff');
+  bg[0] = CONFIG.COLOR.linea;
+  bg[COL.PROYECTO - c0] = color;
+  lay.info.forEach(function (z, d) { if (!z.laborable) bg[lay.primerDia + d - c0] = CONFIG.COLOR.noHabil; });
+  rg.setBackgrounds([bg]).setVerticalAlignment('middle');
+  sh.getRange(x, COL.PROYECTO).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(9);
+  sh.getRange(x, COL.PESO, 1, lay.colTotal - COL.PESO + 1).setNumberFormat('#,##0;[Red]-#,##0').setHorizontalAlignment('center');
+  sh.getRange(x, lay.colEtiqueta).setFontColor('#666666').setFontSize(9);
+  const nB = filasBloque_(sh, r);
+  try {
+    const lin = sh.getRange(r, COL.LINEA, nB, 1);
+    separarCombinadas_(lin); lin.merge().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontSize(9);
+    const tabla = sh.getRange(r, COL.LINEA, nB, lay.colTotal - COL.LINEA + 1);
+    tabla.setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+    tabla.setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  } catch (e) { Logger.log(etq + ': no se pudo combinar LINEA en ' + sh.getName() + ' fila ' + r + ': ' + e.message); }
+  return true;
+}
+
+/** Agrega PLANEACIÓN EXTERNA (debajo de PRODUCCIÓN EXTERNA) y PLANEACIÓN ESPECIAL (debajo de FABRICACIÓN ESPECIAL). */
+function insertarFilasPlaneacion_(sh, lay, r) {
+  let n = 0;
+  if (insertarFilaDespues_(sh, lay, r, ETQ_EXTERNA, ETQ_PLAN_EXTERNA, CONFIG.COLOR.planExterna, 'Total Planeación externa')) n++;
+  if (insertarFilaDespues_(sh, lay, r, ETQ_ESPECIAL, ETQ_PLAN_ESPECIAL, CONFIG.COLOR.planEspecial, 'Total Planeación especial')) n++;
+  return n;
+}
+
+/**
+ * Menú (se puede repetir sin duplicar): deja todos los bloques de las hojas del mes en 8 filas (agrega también
+ * PRODUCCIÓN EXTERNA / FABRICACIÓN ESPECIAL y sus columnas si faltaran) y escribe el resumen general.
+ * No cambia ningún kg registrado. Copia oculta RESPALDO_PLANEACION · MES y el filtro vuelve como estaba.
+ */
+function agregarPlaneacionesExistentes() {
+  const ss = SpreadsheetApp.getActive();
+  let ui = null; try { ui = SpreadsheetApp.getUi(); } catch (e) {}
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(30000)) { if (ui) ui.alert('Otra persona está trabajando en el archivo. Intenta de nuevo.'); return; }
+  const detalle = [], errores = [];
+  let total = 0;
+  try {
+    ss.getSheets().forEach(function (sh) {
+      if (!RE_HOJA_MES.test(sh.getName())) return;
+      try { filaResumen_(sh); } catch (e) { return; }
+      try {
+        const r = migrarHojaAdicionales_(sh);
+        if (r.columnas || r.filas) detalle.push(sh.getName() + ': ' + (r.columnas ? r.columnas + ' columna/s + ' : '') + r.filas + ' fila/s');
+        total += r.filas;
+      } catch (e) { errores.push(sh.getName() + ': ' + e.message); }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  const msg = (detalle.length ? '✅ PLANEACIÓN EXTERNA y ESPECIAL agregadas:\n   ' + detalle.join('\n   ') + '\n\nNo se cambió ningún kg registrado. Copia de cada hoja en las hojas ocultas "RESPALDO_PLANEACION · <MES>".'
+                               : '✅ Todas las hojas del mes ya tienen PLANEACIÓN EXTERNA y ESPECIAL.') +
+              (errores.length ? '\n\n⚠ No se pudo en:\n   ' + errores.join('\n   ') : '');
+  Logger.log(msg);
+  if (ui) ui.alert(msg);
+  return total;
 }
 
 /**
@@ -1358,8 +1517,9 @@ function agregarFabricacionEspecialExistentes() {
  * y vuelve a poner el filtro. Devuelve {columnas, filas}.
  */
 function migrarHojaAdicionales_(sh) {
-  const ss = sh.getParent(), nomResp = 'RESPALDO_ESPECIAL · ' + sh.getName();
+  const ss = sh.getParent(), nomResp = 'RESPALDO_ESPECIAL · ' + sh.getName(), nomPlan = 'RESPALDO_PLANEACION · ' + sh.getName();
   if (!tieneColEspecial_(sh) && !ss.getSheetByName(nomResp)) { const c = sh.copyTo(ss).setName(nomResp); c.hideSheet(); }
+  else if (!tienePlaneaciones_(sh) && !ss.getSheetByName(nomPlan)) { const c = sh.copyTo(ss).setName(nomPlan); c.hideSheet(); }   // v4.13
   const filtro = soltarFiltroMes_(sh);
   try {
     let columnas = 0;
@@ -1374,6 +1534,7 @@ function migrarHojaAdicionales_(sh) {
         const r = CONFIG.FILA_INICIO + i;
         if (insertarFilaExterna_(sh, lay, r)) filas++;
         if (insertarFilaEspecial_(sh, lay, r)) filas++;
+        filas += insertarFilasPlaneacion_(sh, lay, r);   // v4.13
         formulasFilaOP_(sh, lay, r);
       }
     }
@@ -1565,7 +1726,7 @@ function leerDiario_(ss) {
       const tok = t[1], mm = tok.match(/^(.+)_(\d+)$/);
       const key = mm ? mm[1] + '|' + Number(mm[2]) : tok + '|*';
       const a = agg[key] || (agg[key] = { real: 0, plan: 0, ini: null, fin: null, dias: {}, ent: 0, entIni: null, entFin: null, planDias: {}, emitMeses: {},
-                                           ext: 0, extIni: null, extFin: null, esp: 0, espIni: null, espFin: null });   // v4.9 planDias · v4.10 emitMeses · v4.11 ext · v4.12 esp
+                                           ext: 0, extIni: null, extFin: null, esp: 0, espIni: null, espFin: null, planExt: 0, planEsp: 0 });   // v4.9 planDias · v4.10 emitMeses · v4.11 ext · v4.12 esp · v4.13 planExt/planEsp
       const mesK = lay.anio * 12 + lay.mes, em = a.emitMeses[mesK] || (a.emitMeses[mesK] = { h: 0, rep: 0, tiene: false });   // v4.10
       const hEmit = v[i][COL.EMITIDOS - COL.PROYECTO];
       if (hEmit !== '' && hEmit !== null && !isNaN(Number(hEmit))) { em.h += Number(hEmit); em.tiene = true; }
@@ -1587,10 +1748,23 @@ function leerDiario_(ss) {
       }
       // v4.4: kg ENTREGADOS en negro · v4.11: kg de PRODUCCIÓN EXTERNA. Se buscan en todo el bloque
       // (hasta la siguiente O.P), así sirve con 4 o 5 filas.
-      for (let k = 1; k <= 8 && i + k < v.length; k++) {
+      for (let k = 1; k <= 10 && i + k < v.length; k++) {
         const et = v[i + k][0];
         if (esOP_(et)) break;
         const esEnt = String(et).trim().toUpperCase() === ETQ_ENTREGA, esExt = esEtq_(et, ETQ_EXTERNA), esEsp = esEtq_(et, ETQ_ESPECIAL);
+        const esPE = esEtq_(et, ETQ_PLAN_EXTERNA), esPS = esEtq_(et, ETQ_PLAN_ESPECIAL);   // v4.13
+        if (esPE || esPS) {                              // lo planeado: solo planeación (fechas previstas y KG_PLANEADOS)
+          for (let d = 0; d < lay.dias; d++) {
+            const kgP = Number(v[i + k][d0 + d]) || 0;
+            if (!kgP) continue;
+            if (esPE) a.planExt += kgP; else a.planEsp += kgP;
+            if (kgP > 0) {
+              const kd = lay.anio + '-' + ('0' + (lay.mes + 1)).slice(-2) + '-' + ('0' + (d + 1)).slice(-2);
+              a.planDias[kd] = (a.planDias[kd] || 0) + kgP;
+            }
+          }
+          continue;
+        }
         if (!esEnt && !esExt && !esEsp) continue;
         for (let d = 0; d < lay.dias; d++) {
           const kg = Number(v[i + k][d0 + d]) || 0;
@@ -1829,16 +2003,17 @@ function limpiarOPsSinComercial() {
       const t = String(v[i][0]).match(/^\s*OP\.?\s*([^\s·]+)/i);
       if (!t) continue;
       const op = t[1].replace(/_\d+$/, '');
-      const nFilas = (i + 3 < v.length && String(v[i + 3][0]).trim().toUpperCase() === ETQ_ENTREGA) ? 4 : 3;   // v4.4
+      let nFilas = 1;   // v4.13: el bloque completo (OP + todas sus filas, hasta la siguiente O.P)
+      while (i + nFilas < v.length && !esOP_(v[i + nFilas][0]) && String(v[i + nFilas][0]).trim() !== '') nFilas++;
       if (!ops[op]) borrar.push({ sh: sh, fila: CONFIG.FILA_INICIO + i, n: nFilas, txt: sh.getName() + ': ' + String(v[i][0]).trim() });
     }
   });
   if (!borrar.length) { ui.alert('✅ Todas las OP de los meses vienen de comercial.'); return; }
   const r = ui.alert('🧹 Borrar OP que no vienen de comercial',
-    'Se borrarán estos bloques (OP / PLANEADO / DIFERENCIA / ENTREGA EN NEGRO) con sus kilos:\n\n' +
+    'Se borrarán estos bloques completos (OP y todas sus filas) con sus kilos:\n\n' +
     borrar.map(function (b) { return '• ' + b.txt; }).join('\n') + '\n\n¿Borrar?', ui.ButtonSet.YES_NO);
   if (r !== ui.Button.YES) return;
-  borrar.sort(function (a, b) { return b.fila - a.fila; }).forEach(function (b) { b.sh.deleteRows(b.fila, b.n); });   // v4.4: 3 o 4 filas
+  borrar.sort(function (a, b) { return b.fila - a.fila; }).forEach(function (b) { b.sh.deleteRows(b.fila, b.n); });   // v4.13: bloque completo
   const hojas = {};
   borrar.forEach(function (b) { hojas[b.sh.getName()] = b.sh; });
   Object.keys(hojas).forEach(function (k) { try { escribirTotales_(hojas[k], layoutDeHoja_(hojas[k])); } catch (e) {} });

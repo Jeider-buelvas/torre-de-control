@@ -1,4 +1,6 @@
-// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.18
+// CODIGO DE TORRE_CONTROL_MAESTRA_POLYUPROTEC — v4.19
+// v4.19 — PLANEACIÓN EXTERNA / ESPECIAL: PRODUCCION_DIARIA agrega al FINAL KG_PLAN_EXTERNO y KG_PLAN_ESPECIAL (filas
+//         "PLANEACIÓN EXTERNA" y "PLANEACIÓN ESPECIAL" de cada bloque, por rótulo). doGet: campos planExt y planEsp.
 // v4.18 — FABRICACIÓN ESPECIAL: PRODUCCION_DIARIA agrega al FINAL la columna KG_ESPECIAL (fila "FABRICACIÓN ESPECIAL"
 //         de cada bloque). KG_REAL (interna) y KG_EXTERNO no cambian. doGet: campo "esp".
 // v4.17 — PRODUCCIÓN EXTERNA: PRODUCCION_DIARIA agrega al FINAL la columna KG_EXTERNO (fila "PRODUCCIÓN EXTERNA" de
@@ -1014,7 +1016,7 @@ function actualizarProduccionDiaria(silencioso) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var id = _idProduccionV2(ss);
   if (!id) throw new Error('No encontré el ID de PRODUCCION_V2 (revisa la hoja PRODUCCION o ID_PRODUCCION_V2).');
-  var filas = [['FECHA','OP','SUB_ID','SUBESTRUCTURA','PROYECTO','CLIENTE','COMERCIAL','LINEA_LOTE','KG_REAL','KG_PLAN','HOJA','PLANTA','KG_EXTERNO','KG_ESPECIAL']];   // v4.6: + PLANTA · v4.17: + KG_EXTERNO · v4.18: + KG_ESPECIAL
+  var filas = [['FECHA','OP','SUB_ID','SUBESTRUCTURA','PROYECTO','CLIENTE','COMERCIAL','LINEA_LOTE','KG_REAL','KG_PLAN','HOJA','PLANTA','KG_EXTERNO','KG_ESPECIAL','KG_PLAN_EXTERNO','KG_PLAN_ESPECIAL']];   // v4.6: + PLANTA · v4.17: + KG_EXTERNO · v4.18: + KG_ESPECIAL · v4.19: + planeaciones
   var hojasLeidas = 0, avisos = [];
   // v4.6: un archivo por planta (si existe la hoja PRODUCCION_BOGOTA); si uno falla se sigue con el otro
   var plantas = _plantasHojasProduccion(ss), fuentes = [{ id: id, planta: plantas['PRODUCCION'] || '' }];
@@ -1045,20 +1047,23 @@ function actualizarProduccionDiaria(silencioso) {
       var op = mm ? mm[1] : token;
       var subNombre = mm ? resto : '';
       var plan = (i + 1 < fin && /^PLANEADO/i.test(String(data[i + 1][2]).trim())) ? data[i + 1] : null;
-      var ext = null, esp = null;                       // v4.17: fila PRODUCCIÓN EXTERNA · v4.18: FABRICACIÓN ESPECIAL (por rótulo)
-      for (var k = i + 1; k < fin && k <= i + 8; k++) {
+      var ext = null, esp = null, pext = null, pesp = null;   // v4.17 externa · v4.18 especial · v4.19 planeaciones (por rótulo)
+      for (var k = i + 1; k < fin && k <= i + 10; k++) {
         var et = String(data[k][2]).trim();
         if (/^OP\.?\s*\S/i.test(et)) break;
         var etN = et.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
         if (etN === 'PRODUCCION EXTERNA' && !ext) ext = data[k];
         if (etN === 'FABRICACION ESPECIAL' && !esp) esp = data[k];
+        if (etN === 'PLANEACION EXTERNA' && !pext) pext = data[k];
+        if (etN === 'PLANEACION ESPECIAL' && !pesp) pesp = data[k];
       }
       var proyecto = String(data[i][5] || '').trim() || (mm ? '' : resto);
       for (var d = 0; d < n; d++) {
         var real = Number(data[i][p + d]) || 0, pl = plan ? (Number(plan[p + d]) || 0) : 0, ex = ext ? (Number(ext[p + d]) || 0) : 0;
         var es = esp ? (Number(esp[p + d]) || 0) : 0;   // v4.18
-        if (!real && !pl && !ex && !es) continue;
-        filas.push([fila2[p + d], op, token, subNombre, proyecto, data[i][3], data[i][4], data[i][1], real, pl, sh.getName(), fu.planta, ex, es]);
+        var pe = pext ? (Number(pext[p + d]) || 0) : 0, ps = pesp ? (Number(pesp[p + d]) || 0) : 0;   // v4.19
+        if (!real && !pl && !ex && !es && !pe && !ps) continue;
+        filas.push([fila2[p + d], op, token, subNombre, proyecto, data[i][3], data[i][4], data[i][1], real, pl, sh.getName(), fu.planta, ex, es, pe, ps]);
       }
     }
   });
@@ -1071,7 +1076,7 @@ function actualizarProduccionDiaria(silencioso) {
   if (filas.length > 1) {
     dest.getRange(2, 1, filas.length - 1, 1).setNumberFormat('dd/mm/yyyy');
     dest.getRange(2, 9, filas.length - 1, 2).setNumberFormat('#,##0.00');
-    dest.getRange(2, 13, filas.length - 1, 2).setNumberFormat('#,##0.00');   // v4.17 · v4.18
+    dest.getRange(2, 13, filas.length - 1, 4).setNumberFormat('#,##0.00');   // v4.17 · v4.18 · v4.19
   }
   dest.setFrozenRows(1);
 
@@ -1096,7 +1101,9 @@ function getDatosProduccion() {
       real: Number(r[8]) || 0, plan: Number(r[9]) || 0,
       planta: String(r[11] || '').trim(),   // v4.6
       ext: Number(r[12]) || 0,              // v4.17: kg de producción externa
-      esp: Number(r[13]) || 0               // v4.18: kg de fabricación especial
+      esp: Number(r[13]) || 0,              // v4.18: kg de fabricación especial
+      planExt: Number(r[14]) || 0,          // v4.19: kg planeados de producción externa
+      planEsp: Number(r[15]) || 0           // v4.19: kg planeados de fabricación especial
     });
   }
   return out;

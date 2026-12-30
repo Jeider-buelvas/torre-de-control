@@ -264,6 +264,9 @@ tr:hover td{background:var(--table-hover);}
 .prod-legend{display:flex;gap:12px;font-size:11px;font-weight:400;text-transform:none;flex-wrap:wrap;}
 .prod-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:middle;}
 .prod-sub-tag{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.prod-cat{text-align:right;white-space:nowrap;line-height:1.25}.prod-cat .pl{color:var(--muted);font-size:11px}.prod-cat .cu{font-size:10.5px;font-weight:600}
+.prod-cat .cu.ok{color:#16a34a}.prod-cat .cu.wa{color:#d97706}.prod-cat .cu.ba{color:#dc2626}.prod-cat .cu.na{color:var(--muted);font-weight:400}
+#prodTabla th.cat-ext{color:#2f7fd1}#prodTabla th.cat-esp{color:#8e4fc0}
 .num{font-family:'JetBrains Mono',monospace;text-align:right;white-space:nowrap;}
 
 /* ══ ENTREGA AL CLIENTE / COMERCIAL ══ */
@@ -741,6 +744,8 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
     <div class="prod-meses"><button type="button" class="filter-input filter-select prod-meses-btn" id="prodMesesBtn" onclick="prodMesesAbrir(event)" aria-haspopup="true">—</button><div class="prod-meses-panel" id="prodMesesPanel" onclick="event.stopPropagation()"></div></div>
     <span class="filter-label">Línea / Lote:</span>
     <select class="filter-input filter-select" id="prodLinea" onchange="renderProduccion()" style="flex:0;min-width:140px"><option value="all">Todas</option></select>
+    <span class="filter-label">Tipo de fabricación:</span>
+    <select class="filter-input filter-select" id="prodTipo" onchange="renderProduccion()" style="flex:0;min-width:170px"><option value="all">Todas las categorías</option><option value="int">Producción interna</option><option value="ext">Producción externa</option><option value="esp">Fabricación especial</option></select>
   </div>
   <div class="kpi-grid">
     <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label" id="prodKgRealLbl">KG Fabricados del mes</div><div class="kpi-value" id="prodKgReal">—</div><div class="kpi-desc" id="prodKgRealDesc">interna + externa + especial</div></div></div>
@@ -750,21 +755,21 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
     <div class="kpi no-click" style="--kpi-color:var(--grad-1)"><div class="kpi-icon">🔮</div><div class="kpi-body"><div class="kpi-label" id="prodProyLbl">Proyección del mes</div><div class="kpi-value" id="prodProy">—</div><div class="kpi-desc" id="prodProyDesc">al ritmo actual</div></div></div>
   </div>
   <div class="kpi-grid">
-    <div class="kpi no-click" style="--kpi-color:var(--green)"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label">Kg fabricados internamente</div><div class="kpi-value" id="prodKgInt">—</div><div class="kpi-desc">en la planta</div></div></div>
-    <div class="kpi no-click" style="--kpi-color:#4f9be8"><div class="kpi-icon">🚚</div><div class="kpi-body"><div class="kpi-label">Kg fabricados externamente</div><div class="kpi-value" id="prodKgExt">—</div><div class="kpi-desc">por proveedores externos</div></div></div>
-    <div class="kpi no-click" style="--kpi-color:#4f9be8"><div class="kpi-icon">🧮</div><div class="kpi-body"><div class="kpi-label">Participación externa</div><div class="kpi-value" id="prodPctExt">—</div><div class="kpi-desc">del total fabricado</div></div></div>
-    <div class="kpi no-click" style="--kpi-color:#b57edc"><div class="kpi-icon">🛠️</div><div class="kpi-body"><div class="kpi-label">Kg fabricación especial</div><div class="kpi-value" id="prodKgEsp">—</div><div class="kpi-desc">fila FABRICACIÓN ESPECIAL</div></div></div>
-    <div class="kpi no-click" style="--kpi-color:#b57edc"><div class="kpi-icon">🧮</div><div class="kpi-body"><div class="kpi-label">Participación especial</div><div class="kpi-value" id="prodPctEsp">—</div><div class="kpi-desc">del total fabricado</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:var(--green)" id="prodCatIntCard"><div class="kpi-icon">🏭</div><div class="kpi-body"><div class="kpi-label">Producción interna</div><div class="kpi-value" id="prodKgInt">—</div><div class="kpi-desc" id="prodIntDesc">real · plan · cumplimiento</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:#4f9be8" id="prodCatExtCard"><div class="kpi-icon">🚚</div><div class="kpi-body"><div class="kpi-label">Producción externa</div><div class="kpi-value" id="prodKgExt">—</div><div class="kpi-desc" id="prodExtDesc">real · plan · cumplimiento</div></div></div>
+    <div class="kpi no-click" style="--kpi-color:#b57edc" id="prodCatEspCard"><div class="kpi-icon">🛠️</div><div class="kpi-body"><div class="kpi-label">Fabricación especial</div><div class="kpi-value" id="prodKgEsp">—</div><div class="kpi-desc" id="prodEspDesc">real · plan · cumplimiento</div></div></div>
     <div class="kpi no-click" style="--kpi-color:var(--red)"><div class="kpi-icon">⏳</div><div class="kpi-body"><div class="kpi-label">Kg pendientes por fabricar</div><div class="kpi-value" id="prodKgPend">—</div><div class="kpi-desc" id="prodKgPendDesc">peso − interna − externa − especial</div></div></div>
   </div>
   <div class="card" style="margin-bottom:16px">
     <div class="card-title"><span>Kilos por día — Real vs Planeado</span>
       <div class="prod-legend">
-        <span><span class="prod-dot" style="background:#1bc943"></span>Real ≥ plan</span>
-        <span><span class="prod-dot" style="background:#f4a100"></span>Real bajo plan</span>
+        <span><span class="prod-dot" style="background:#1bc943"></span>Interna ≥ plan</span>
+        <span><span class="prod-dot" style="background:#f4a100"></span>Interna bajo plan</span>
         <span><span class="prod-dot" style="background:#4f9be8"></span>Externa</span>
-        <span><span class="prod-dot" style="background:#b57edc"></span>Fabricación especial</span>
-        <span><span class="prod-dot" style="background:rgba(124,92,252,.45)"></span>Planeado</span>
+        <span><span class="prod-dot" style="background:#b57edc"></span>Especial</span>
+        <span><span class="prod-dot" style="background:rgba(124,92,252,.35)"></span>Plan interno</span>
+        <span><span class="prod-dot" style="background:rgba(79,155,232,.35)"></span>Plan externo</span>
+        <span><span class="prod-dot" style="background:rgba(181,126,220,.38)"></span>Plan especial</span>
         <span style="color:#0ea34a">━ Acum. real</span>
         <span style="color:#7c5cfc">┅ Acum. plan</span>
       </div>
@@ -792,13 +797,8 @@ tr.rt-cerr td:first-child{box-shadow:inset 4px 0 0 var(--green);}
   <div class="card">
     <div class="card-title">Detalle por OP y subestructura</div>
     <div class="table-wrap">
-      <table><thead><tr>
-        <th>OP</th><th>Proyecto</th><th>Subestructura</th><th>Línea</th>
-        <th style="text-align:right" id="prodThPlan">Plan mes</th><th style="text-align:right" id="prodThReal">Real mes</th><th style="text-align:right" id="prodThExt">Externa mes</th><th style="text-align:right" id="prodThEsp">Especial mes</th><th style="text-align:right">Diferencia</th>
-        <th style="text-align:right">Cumpl.</th><th style="text-align:right">Acum. total</th><th style="text-align:right">Peso sub.</th>
-        <th style="text-align:right">Avance</th><th>Último reporte</th>
-      </tr></thead>
-      <tbody id="prodTablaBody"><tr><td colspan="14" class="empty">Sin datos</td></tr></tbody></table>
+      <table id="prodTabla"><thead><tr id="prodTablaHead"><th>OP</th><th>Proyecto</th><th>Subestructura</th><th>Línea</th></tr></thead>
+      <tbody id="prodTablaBody"><tr><td colspan="13" class="empty">Sin datos</td></tr></tbody></table>
     </div>
     <div class="pagination-bar">
       <div class="page-size-wrap">
@@ -3592,6 +3592,18 @@ document.addEventListener('click',function(e){
   var pn=document.getElementById('prodMesesPanel');if(pn&&pn.classList.contains('on')&&!e.target.closest('.prod-meses'))pn.classList.remove('on');
   var sg=document.getElementById('opSug');if(sg&&sg.classList.contains('on')&&!e.target.closest('.op-buscar'))sg.classList.remove('on');
 });
+// Tipos de fabricación: cada uno con su real y su planeación (v4.13). Lo planeado nunca suma avance.
+var PROD_CAT={
+  int:{n:'Interna',real:'real',plan:'plan',color:'#1bc943',planColor:'rgba(124,92,252,.35)'},
+  ext:{n:'Externa',real:'ext',plan:'planExt',color:'#4f9be8',planColor:'rgba(79,155,232,.35)'},
+  esp:{n:'Especial',real:'esp',plan:'planEsp',color:'#b57edc',planColor:'rgba(181,126,220,.38)'}
+};
+function prodTipoSel(){var v=(document.getElementById('prodTipo')||{}).value||'all';return PROD_CAT[v]?v:'all';}
+function prodCats(){var t=prodTipoSel();return t==='all'?['int','ext','esp']:[t];}
+function prodR(r,cats){return cats.reduce(function(a,k){return a+cN(r[PROD_CAT[k].real]);},0);}
+function prodP(r,cats){return cats.reduce(function(a,k){return a+cN(r[PROD_CAT[k].plan]);},0);}
+function prodCumplClase(c){return c===null?'na':c>=.95?'ok':c>=.85?'wa':'ba';}
+function prodPct(c){return c===null?'—':Math.round(c*100)+'%';}
 function renderProduccion(){
   if(!document.getElementById('page-produccion'))return;
   poblarFiltrosProd();
@@ -3605,19 +3617,19 @@ function renderProduccion(){
   var iDe=function(r){var k=r._d.getFullYear()+'-'+r._d.getMonth()+'-'+r._d.getDate();return pos.hasOwnProperty(k)?pos[k]:-1;};
   var base=prodBase();
   var mesRows=base.filter(function(r){return iDe(r)>=0;});
-  var per=dos?'periodo':'mes';
-  document.getElementById('prodKgRealLbl').textContent='KG Fabricados del '+per;
-  document.getElementById('prodKgPlanLbl').textContent='KG Planeados del '+per;
+  var per=dos?'periodo':'mes',tipo=prodTipoSel(),cats=prodCats(),nomTipo=tipo==='all'?'':' · '+PROD_CAT[tipo].n.toLowerCase();
+  document.getElementById('prodKgRealLbl').textContent='KG Fabricados del '+per+(tipo==='all'?'':' ('+PROD_CAT[tipo].n.toLowerCase()+')');
+  document.getElementById('prodKgPlanLbl').textContent='KG Planeados del '+per+(tipo==='all'?'':' ('+PROD_CAT[tipo].n.toLowerCase()+')');
   document.getElementById('prodProyLbl').textContent='Proyección del '+per;
-  document.getElementById('prodTopTitle').textContent='OP con más kilos en el '+per;
-  document.getElementById('prodThPlan').textContent='Plan '+per;document.getElementById('prodThReal').textContent='Interna '+per;document.getElementById('prodThExt').textContent='Externa '+per;document.getElementById('prodThEsp').textContent='Especial '+per;
+  document.getElementById('prodTopTitle').textContent='OP con más kilos en el '+per+nomTipo;
 
-  // Por día
-  // Producción externa y fabricación especial: real = interna + externa + especial (los indicadores usan el total fabricado); intD / extD / espD separados para la gráfica
-  var real=new Array(nDias).fill(0),plan=new Array(nDias).fill(0),intD=new Array(nDias).fill(0),extD=new Array(nDias).fill(0),espD=new Array(nDias).fill(0);
-  mesRows.forEach(function(r){var i=iDe(r);intD[i]+=cN(r.real);extD[i]+=cN(r.ext);espD[i]+=cN(r.esp);real[i]+=cN(r.real)+cN(r.ext)+cN(r.esp);plan[i]+=cN(r.plan);});
-  var totR=real.reduce(function(a,v){return a+v;},0),totP=plan.reduce(function(a,v){return a+v;},0);
-  var totI=intD.reduce(function(a,v){return a+v;},0),totE=extD.reduce(function(a,v){return a+v;},0),totS=espD.reduce(function(a,v){return a+v;},0);
+  // Por día y por categoría (real y planeado de cada una); real / plan = las categorías del filtro
+  var C={};Object.keys(PROD_CAT).forEach(function(k){C[k]={r:new Array(nDias).fill(0),p:new Array(nDias).fill(0)};});
+  mesRows.forEach(function(r){var i=iDe(r);Object.keys(PROD_CAT).forEach(function(k){C[k].r[i]+=cN(r[PROD_CAT[k].real]);C[k].p[i]+=cN(r[PROD_CAT[k].plan]);});});
+  var real=new Array(nDias).fill(0),plan=new Array(nDias).fill(0);
+  for(var i0=0;i0<nDias;i0++)cats.forEach(function(k){real[i0]+=C[k].r[i0];plan[i0]+=C[k].p[i0];});
+  var suma=function(a){return a.reduce(function(x,v){return x+v;},0);};
+  var totR=suma(real),totP=suma(plan),totGen=suma(C.int.r)+suma(C.ext.r)+suma(C.esp.r);
   var diasRep=real.filter(function(v){return v>0;}).length;
 
   // Días hábiles (para proyección)
@@ -3628,45 +3640,49 @@ function renderProduccion(){
   if(ultimoRep>0&&ultimoRep>corte&&!(dias[ultimoRep-1].f>hoy&&new Date(dias[ultimoRep-1].y,dias[ultimoRep-1].m,1)>hoy))corte=ultimoRep;
   for(var d=1;d<=nDias;d++){var f=dias[d-1].f;if(esHabilProd(f,festDe(dias[d-1].y))){hab++;if(d<=corte)habHasta++;}}
   var proy=habHasta>0?totR*hab/habHasta:0;
-  var planHasta=plan.reduce(function(a,v,i){return a+(i+1<=corte?v:0);},0);
-  var cumpl=planHasta>0?totR/planHasta:null;
+  var hasta=function(a){return a.reduce(function(x,v,i){return x+(i+1<=corte?v:0);},0);};
+  var planHasta=hasta(plan),realHasta=hasta(real);
+  var cumpl=planHasta>0?realHasta/planHasta:null;   // a la fecha: solo lo planeado hasta el corte; > 100 % se conserva
 
   document.getElementById('prodKgReal').textContent=totR>0?fmtKg(totR)+' kg':'—';
-  document.getElementById('prodKgRealDesc').textContent='interna + externa + especial · '+diasRep+' día'+(diasRep===1?'':'s')+' con reporte';
-  document.getElementById('prodKgInt').textContent=totI>0?fmtKg(totI)+' kg':'—';
-  document.getElementById('prodKgExt').textContent=totE>0?fmtKg(totE)+' kg':'—';
-  document.getElementById('prodPctExt').textContent=totR>0?(Math.round(totE/totR*1000)/10)+'%':'—';
-  document.getElementById('prodKgEsp').textContent=totS>0?fmtKg(totS)+' kg':'—';
-  document.getElementById('prodPctEsp').textContent=totR>0?(Math.round(totS/totR*1000)/10)+'%':'—';
+  document.getElementById('prodKgRealDesc').textContent=(tipo==='all'?'interna + externa + especial · ':'')+diasRep+' día'+(diasRep===1?'':'s')+' con reporte';
   document.getElementById('prodKgPlan').textContent=totP>0?fmtKg(totP)+' kg':'—';
   var cEl=document.getElementById('prodCumpl'),cCard=document.getElementById('prodCumplCard');
-  cEl.textContent=cumpl===null?'—':Math.round(cumpl*100)+'%';
+  cEl.textContent=prodPct(cumpl);
   cCard.style.setProperty('--kpi-color',cumpl===null?'var(--muted)':cumpl>=.95?'var(--green)':cumpl>=.85?'var(--yellow)':'var(--red)');
-  document.getElementById('prodCumplDesc').textContent=planHasta>0?(totR>=planHasta?'+':'−')+fmtKg(Math.abs(totR-planHasta))+' kg vs plan a la fecha':'sin planeado a la fecha';
+  document.getElementById('prodCumplDesc').textContent=planHasta>0?(realHasta>=planHasta?'+':'−')+fmtKg(Math.abs(realHasta-planHasta))+' kg vs plan a la fecha':'sin planeado a la fecha';
   document.getElementById('prodProm').textContent=diasRep?fmtKg(totR/diasRep)+' kg':'—';
   document.getElementById('prodPromDesc').textContent='por día con reporte';
   document.getElementById('prodProy').textContent=proy>0?fmtKg(proy)+' kg':'—';
   document.getElementById('prodProyDesc').textContent=habHasta+' de '+hab+' días hábiles'+(totP>0&&proy>0?' · '+Math.round(proy/totP*100)+'% del plan':'');
+  // Tarjetas por categoría: real del periodo · plan del periodo · cumplimiento a la fecha · participación
+  [['int','Int'],['ext','Ext'],['esp','Esp']].forEach(function(x){
+    var k=x[0],r=suma(C[k].r),pl=suma(C[k].p),ph=hasta(C[k].p),rh=hasta(C[k].r),cu=ph>0?rh/ph:null;
+    document.getElementById('prodKg'+x[1]).textContent=r>0?fmtKg(r)+' kg':'—';
+    document.getElementById('prod'+x[1]+'Desc').textContent='plan '+(pl>0?fmtKg(pl)+' kg':'—')+' · cumpl. '+prodPct(cu)+(totGen>0&&r>0?' · '+(Math.round(r/totGen*1000)/10)+'% del total':'');
+    var card=document.getElementById('prodCat'+x[1]+'Card');
+    card.style.opacity=(tipo==='all'||tipo===k)?'1':'.45';
+  });
 
-  // Gráfica diaria
-  var labs=[],acR=[],acP=[],sR=0,sP=0,bgReal=[];
+  // Gráfica diaria: dos columnas apiladas por día, Real (categorías del filtro) y Planeado (las mismas)
+  var labs=[],acR=[],acP=[],sR=0,sP=0;
   for(var i=0;i<nDias;i++){
     var fd=dias[i].f;
     labs.push(('0'+dias[i].d).slice(-2)+(dos?'/'+('0'+(dias[i].m+1)).slice(-2)+(variosAnios?'/'+String(dias[i].y).slice(2):''):'')+' '+['D','L','M','X','J','V','S'][fd.getDay()]);
     sR+=real[i];sP+=plan[i];
     acR.push(i+1<=Math.max(corte,ultimoRep)?Math.round(sR):null);acP.push(Math.round(sP));
-    bgReal.push(real[i]>=plan[i]||plan[i]===0?'rgba(27,201,67,.85)':'rgba(244,161,0,.85)');
   }
+  var ds=[];
+  cats.forEach(function(k){var c=PROD_CAT[k];
+    var bg=k==='int'?C.int.r.map(function(v,i){return v>=C.int.p[i]||C.int.p[i]===0?'rgba(27,201,67,.85)':'rgba(244,161,0,.85)';}):c.color;
+    ds.push({type:'bar',label:c.n,data:C[k].r.map(Math.round),backgroundColor:bg,borderRadius:3,yAxisID:'y',order:2,stack:'real'});});
+  cats.forEach(function(k){var c=PROD_CAT[k];
+    ds.push({type:'bar',label:'Plan '+c.n.toLowerCase(),data:C[k].p.map(Math.round),backgroundColor:c.planColor,borderRadius:3,yAxisID:'y',order:3,stack:'plan'});});
+  ds.push({type:'line',label:'Acum. real',data:acR,borderColor:'#0ea34a',backgroundColor:'#0ea34a',borderWidth:2.5,pointRadius:0,tension:.25,yAxisID:'y1',order:1,spanGaps:false});
+  ds.push({type:'line',label:'Acum. plan',data:acP,borderColor:'#7c5cfc',borderDash:[6,4],borderWidth:2,pointRadius:0,tension:.25,yAxisID:'y1',order:1});
   destroyChart('chartProdDiaria');
   charts['chartProdDiaria']=new Chart(document.getElementById('chartProdDiaria').getContext('2d'),{
-    data:{labels:labs,datasets:[
-      {type:'bar',label:'Interna',data:intD.map(Math.round),backgroundColor:bgReal,borderRadius:3,yAxisID:'y',order:2,stack:'real'},
-      {type:'bar',label:'Externa',data:extD.map(Math.round),backgroundColor:'#4f9be8',borderRadius:3,yAxisID:'y',order:2,stack:'real'},
-      {type:'bar',label:'Fabricación especial',data:espD.map(Math.round),backgroundColor:'#b57edc',borderRadius:3,yAxisID:'y',order:2,stack:'real'},
-      {type:'bar',label:'Planeado',data:plan.map(Math.round),backgroundColor:'rgba(124,92,252,.35)',borderRadius:3,yAxisID:'y',order:3,stack:'plan'},
-      {type:'line',label:'Acum. real',data:acR,borderColor:'#0ea34a',backgroundColor:'#0ea34a',borderWidth:2.5,pointRadius:0,tension:.25,yAxisID:'y1',order:1,spanGaps:false},
-      {type:'line',label:'Acum. plan',data:acP,borderColor:'#7c5cfc',borderDash:[6,4],borderWidth:2,pointRadius:0,tension:.25,yAxisID:'y1',order:1}
-    ]},
+    data:{labels:labs,datasets:ds},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+fmtKg(c.raw)+' kg';}}}},
       scales:{x:{stacked:true,ticks:{color:lc(),font:{size:9},maxRotation:0,autoSkip:true},grid:{display:false}},
@@ -3674,8 +3690,7 @@ function renderProduccion(){
         y1:{beginAtZero:true,position:'right',title:{display:true,text:'acumulado',color:lc(),font:{size:10}},ticks:{color:lc(),callback:function(v){return fmtKg(v);}},grid:{display:false}}}}
   });
 
-  // Semanal
-  // Semanas de viernes a jueves de cada mes, como en sus hojas
+  // Semanal (categorías del filtro). Semanas de viernes a jueves de cada mes, como en sus hojas
   var sLab=[],sRe=[],sPl=[],sCu=[];
   meses.forEach(function(k){var q=k.split('-'),yy=+q[0],mm=+q[1]-1;
     semanasProd(yy,mm).forEach(function(w){
@@ -3698,61 +3713,75 @@ function renderProduccion(){
         y1:{beginAtZero:true,suggestedMax:120,position:'right',ticks:{color:lc(),callback:function(v){return v+'%';}},grid:{display:false}}}}
   });
 
-  // Top OP del mes
+  // Top OP del periodo (categorías del filtro)
   var porOp={};
-  mesRows.forEach(function(r){var o=porOp[r.op]||(porOp[r.op]={op:r.op,proyecto:r.proyecto,real:0,plan:0});o.real+=cN(r.real)+cN(r.ext)+cN(r.esp);o.plan+=cN(r.plan);if(!o.proyecto)o.proyecto=r.proyecto;});
-  var top=Object.values(porOp).sort(function(a,b){return b.real-a.real;}).slice(0,8);
-  var maxR=top.length?Math.max.apply(null,top.map(function(o){return Math.max(o.real,o.plan);})):0;
+  mesRows.forEach(function(r){var o=porOp[r.op]||(porOp[r.op]={op:r.op,proyecto:r.proyecto,real:0,plan:0});o.real+=prodR(r,cats);o.plan+=prodP(r,cats);if(!o.proyecto)o.proyecto=r.proyecto;});
+  var top=Object.values(porOp).filter(function(o){return o.real>0||o.plan>0;}).sort(function(a,b){return b.real-a.real;}).slice(0,8);
   document.getElementById('prodTopOps').innerHTML=top.length?top.map(function(o){
     var c=o.plan>0?o.real/o.plan:null,w=c===null?0:Math.min(c,1)*100;   // la barra = el mismo % que se muestra (tope visual 100 %)
     var cc=c===null?'':(c>=.95?'pok':c>=.85?'pwarn':'pbad');
     return '<div class="area-item"><div class="area-header"><span><b>OP '+esc(o.op)+'</b> '+esc(o.proyecto||'')+'</span>'+
-      '<span class="area-pct '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</span></div>'+
+      '<span class="area-pct '+cc+'">'+prodPct(c)+'</span></div>'+
       '<div class="area-bar"><div class="area-bar-fill prod-top-fill '+cc+(c>1?' prod-sobre':'')+'" style="width:'+w.toFixed(1)+'%"'+(c===null?'':' title="Cumplimiento '+Math.round(c*100)+'%"')+'>'+(c>1?'<span class="prod-meta" style="left:'+(100/c).toFixed(1)+'%" title="100 % del plan"></span>':'')+'</div></div>'+
       '<div class="area-sub"><span>Real '+fmtKg(o.real)+' kg</span><span>Plan '+fmtKg(o.plan)+' kg</span></div></div>';
   }).join(''):'<div class="empty">'+(meses.length?'Sin reportes en este '+per:'Escoge uno o más meses en «Meses»')+'</div>';
 
-  // Tabla por OP y subestructura (mes) + acumulado total
+  // Tabla por OP y subestructura: real / plan / cumplimiento a la fecha de cada categoría + total + acumulado
   var pesos={};
   (state.tareasTodas||state.tareas).forEach(function(t){if(String(t.area).toUpperCase()==='PRODUCCION'&&cN(t.pesoKgSub)>0)pesos[t.op+'|'+(t.subEstructura||'')]=cN(t.pesoKgSub);});   // incluye finalizadas (dato histórico)
   var filas={};
   base.forEach(function(r){
-    var k=r.subId||r.op,o=filas[k]||(filas[k]={op:r.op,subId:k,sub:r.sub,proyecto:r.proyecto,linea:r.linea,pr:0,rr:0,re:0,rs:0,acum:0,ult:null});
-    var tot=cN(r.real)+cN(r.ext)+cN(r.esp);
-    o.acum+=tot;   // acumulado total = interna + externa + especial
+    var k=r.subId||r.op,o=filas[k];
+    if(!o){o=filas[k]={op:r.op,subId:k,sub:r.sub,proyecto:r.proyecto,linea:r.linea,acum:0,ult:null,c:{}};Object.keys(PROD_CAT).forEach(function(x){o.c[x]={r:0,p:0,ph:0,rh:0};});}
+    var tot=prodR(r,['int','ext','esp']);
+    o.acum+=tot;   // acumulado total = interna + externa + especial (avance real, nunca lo planeado)
     if(tot>0&&(!o.ult||r._d>o.ult))o.ult=r._d;
-    if(iDe(r)>=0){o.pr+=cN(r.plan);o.rr+=cN(r.real);o.re+=cN(r.ext);o.rs+=cN(r.esp);}
+    var i=iDe(r);
+    if(i>=0)Object.keys(PROD_CAT).forEach(function(x){var re=cN(r[PROD_CAT[x].real]),pl=cN(r[PROD_CAT[x].plan]);var q=o.c[x];q.r+=re;q.p+=pl;if(i+1<=corte){q.ph+=pl;q.rh+=re;}});
   });
-  var lista=Object.values(filas).filter(function(o){return o.pr>0||o.rr>0||o.re>0||o.rs>0;}).sort(function(a,b){return (b.rr+b.re+b.rs)-(a.rr+a.re+a.rs);});
+  var lista=Object.values(filas).filter(function(o){return cats.some(function(x){return o.c[x].r>0||o.c[x].p>0;});})
+    .sort(function(a,b){var t=function(o){return cats.reduce(function(s,x){return s+o.c[x].r;},0);};return t(b)-t(a);});
   // Kg pendientes por fabricar: por subestructura con peso, peso − (interna + externa + especial) acumulado
   var pend=0,nPend=0;lista.forEach(function(o){var p=pesos[o.op+'|'+(o.sub||'')]||0;if(p>0){nPend++;pend+=Math.max(0,p-o.acum);}});
   document.getElementById('prodKgPend').textContent=nPend?fmtKg(pend)+' kg':'—';
   document.getElementById('prodKgPendDesc').textContent=nPend?'peso − interna − externa − especial · '+nPend+' subestructura'+(nPend===1?'':'s'):'sin peso de subestructura';
   // Paginador (solo visualización): vuelve a la página 1 cuando cambia cualquier filtro
-  var firma=JSON.stringify([meses,currentOP,currentSub,currentSede,currentComercial,(document.getElementById('prodLinea')||{}).value||'all']);
+  var firma=JSON.stringify([meses,currentOP,currentSub,currentSede,currentComercial,(document.getElementById('prodLinea')||{}).value||'all',tipo]);
   if(firma!==prodFirma){prodFirma=firma;prodPagina=1;}
-  prodLista=lista;prodPesos=pesos;
+  prodLista=lista;prodPesos=pesos;prodPer=per;prodCatsTabla=cats;
   prodVacioMsg=meses.length?'Sin reportes en este '+per+' para el filtro seleccionado':'Escoge uno o más meses en «Meses»';
   prodPintarTabla();
 }
-var prodVacioMsg='';
+var prodVacioMsg='',prodPer='mes',prodCatsTabla=['int','ext','esp'];
 function goToProdPage(n){prodPagina=n;prodPintarTabla();}
+function prodCeldaCat(q){
+  // real / plan del periodo y cumplimiento a la fecha (solo lo planeado hasta el corte)
+  var cu=q.ph>0?q.rh/q.ph:null;
+  if(!q.r&&!q.p)return '<td class="prod-cat"><span class="pl">—</span></td>';
+  return '<td class="prod-cat"><b>'+fmtKg(q.r)+'</b> <span class="pl">/ '+fmtKg(q.p)+'</span><div class="cu '+prodCumplClase(cu)+'">'+(cu===null?'sin plan a la fecha':prodPct(cu))+'</div></td>';
+}
 function prodPintarTabla(){
-  var lista=prodLista,pesos=prodPesos,tam=parseInt((document.getElementById('prodPageSize')||{}).value,10)||20;
+  var lista=prodLista,pesos=prodPesos,cats=prodCatsTabla,tam=parseInt((document.getElementById('prodPageSize')||{}).value,10)||20;
+  var varias=cats.length>1,nCol=4+cats.length+(varias?1:0)+5;
+  var th='<th>OP</th><th>Proyecto</th><th>Subestructura</th><th>Línea</th>'+
+    cats.map(function(k){return '<th style="text-align:right" class="cat-'+k+'" title="real / planeado del '+prodPer+' · cumplimiento a la fecha">'+PROD_CAT[k].n+' <span style="font-weight:400">real / plan</span></th>';}).join('')+
+    (varias?'<th style="text-align:right" title="interna + externa + especial">Total real / plan</th>':'')+
+    '<th style="text-align:right">Diferencia</th><th style="text-align:right">Acum. total</th><th style="text-align:right">Peso sub.</th><th style="text-align:right">Avance</th><th>Último reporte</th>';
+  document.getElementById('prodTablaHead').innerHTML=th;
   var total=lista.length,tp=Math.max(1,Math.ceil(total/tam));
   if(prodPagina>tp||prodPagina<1)prodPagina=1;   // página que ya no existe con el filtro actual
   var ini=(prodPagina-1)*tam,pag=lista.slice(ini,ini+tam);
   document.getElementById('prodTablaBody').innerHTML=pag.length?pag.map(function(o){
-    var c=o.pr>0?o.rr/o.pr:null,dif=o.rr-o.pr,peso=pesos[o.op+'|'+(o.sub||'')]||0,av=peso>0?o.acum/peso:null;
-    var cc=c===null?'':(c>=.95?'dsv-verde':c>=.85?'dsv-amarillo':'dsv-rojo');
+    var T={r:0,p:0,ph:0,rh:0};cats.forEach(function(k){['r','p','ph','rh'].forEach(function(z){T[z]+=o.c[k][z];});});
+    var dif=T.r-T.p,peso=pesos[o.op+'|'+(o.sub||'')]||0,av=peso>0?o.acum/peso:null;
     return '<tr><td><b>'+esc(o.op)+'</b></td><td>'+esc(o.proyecto||'—')+'</td>'+
       '<td>'+(o.sub?esc(o.sub)+' <span class="prod-sub-tag">'+esc(o.subId)+'</span>':'<span class="prod-sub-tag">OP completa</span>')+'</td>'+
-      '<td>'+esc(o.linea||'—')+'</td><td class="num">'+fmtKg(o.pr)+'</td><td class="num">'+fmtKg(o.rr)+'</td><td class="num" style="color:#2f7fd1">'+(o.re?fmtKg(o.re):'—')+'</td><td class="num" style="color:#8e4fc0">'+(o.rs?fmtKg(o.rs):'—')+'</td>'+
+      '<td>'+esc(o.linea||'—')+'</td>'+cats.map(function(k){return prodCeldaCat(o.c[k]);}).join('')+(varias?prodCeldaCat(T):'')+
       '<td class="num '+(dif<0?'dsv-rojo':'dsv-verde')+'">'+(dif>=0?'+':'−')+fmtKg(Math.abs(dif))+'</td>'+
-      '<td class="num '+cc+'">'+(c===null?'—':Math.round(c*100)+'%')+'</td><td class="num">'+fmtKg(o.acum)+'</td>'+
+      '<td class="num">'+fmtKg(o.acum)+'</td>'+
       '<td class="num">'+(peso?fmtKg(peso):'—')+'</td><td class="num">'+(av===null?'—':Math.round(av*100)+'%')+'</td>'+
       '<td>'+(o.ult?fmtD(o.ult):'—')+'</td></tr>';
-  }).join(''):'<tr><td colspan="14" class="empty">'+prodVacioMsg+'</td></tr>';
+  }).join(''):'<tr><td colspan="'+nCol+'" class="empty">'+prodVacioMsg+'</td></tr>';
   document.getElementById('prodCount').textContent=total?'Mostrando '+(ini+1)+'–'+(ini+pag.length)+' de '+total+' registro'+(total===1?'':'s')+' · Página '+prodPagina+' de '+tp:'0 registros';
   document.getElementById('prodPagerControls').innerHTML=pagerButtonsHtml(prodPagina,tp,'goToProdPage');
 }
@@ -3852,7 +3881,7 @@ function cargarDatosDemo(){
     var fD=new Date(yD,mD,dd); if(fD.getDay()===0)continue;
     var fs=('0'+dd).slice(-2)+'/'+('0'+(mD+1)).slice(-2)+'/'+yD;
     state.produccion.push({fecha:fs,op:'4100',subId:'4100_1',sub:'Nombre 1',proyecto:'Proyecto Final',cliente:'Jeider Arias',comercial:'Luis Murillo',linea:'LINEA',real:900+((dd*137)%700),plan:1200});
-    state.produccion.push({fecha:fs,op:'4100',subId:'4100_2',sub:'Nombre 2',proyecto:'Proyecto Final',cliente:'Jeider Arias',comercial:'Luis Murillo',linea:'LOTE',real:dd%3?400+((dd*53)%300):0,plan:500,ext:dd%5?0:150,esp:dd%4?0:120});
+    state.produccion.push({fecha:fs,op:'4100',subId:'4100_2',sub:'Nombre 2',proyecto:'Proyecto Final',cliente:'Jeider Arias',comercial:'Luis Murillo',linea:'LOTE',real:dd%3?400+((dd*53)%300):0,plan:500,ext:dd%5?0:150,esp:dd%4?0:120,planExt:dd%5?0:140,planEsp:dd%4?0:100});
   }
   populateFilters();renderAll();
 }
@@ -4005,7 +4034,7 @@ function renderEnLinea(){
   body.innerHTML=h;
 }
 </script>
-<script src="embudo.js?v=20261230"></script>
-<script src="historico.js?v=20261230"></script>
+<script src="embudo.js?v=20261231"></script>
+<script src="historico.js?v=20261231"></script>
 </body>
 </html>
